@@ -1,0 +1,94 @@
+"""Application settings. Secrets are read from environment / .env only."""
+
+from functools import cached_property, lru_cache
+from ipaddress import IPv4Network, IPv6Network, ip_network
+from typing import Literal
+from urllib.parse import urlsplit
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+Network = IPv4Network | IPv6Network
+
+
+def _parse_cidrs(value: str) -> list[Network]:
+    return [ip_network(part.strip(), strict=False) for part in value.split(",") if part.strip()]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    env: Literal["dev", "test", "prod"] = "prod"
+    log_level: str = "INFO"
+
+    secret_key: SecretStr = Field(min_length=32)
+    database_url: SecretStr
+    migrator_database_url: SecretStr | None = None
+
+    public_base_url: str
+    raw_base_url: str
+
+    cookie_secure: bool = True
+    session_idle_minutes: int = Field(default=30, ge=1)
+    session_absolute_hours: int = Field(default=12, ge=1)
+    sudo_minutes: int = Field(default=10, ge=1)
+
+    invite_ttl_hours: int = 48
+    reset_ttl_minutes: int = 30
+
+    password_min_length: int = Field(default=12, ge=12)
+    password_max_length: int = 128
+    password_history: int = Field(default=5, ge=1)
+
+    login_max_failures: int = 5
+    login_lockout_minutes: int = 15
+    login_ip_limit: int = 30
+    login_ip_window_minutes: int = 15
+
+    # Comma-separated CIDRs. Empty = no restriction.
+    admin_allowed_cidrs: str = ""
+    # Comma-separated CIDRs of reverse proxies whose X-Forwarded-For is trusted.
+    trusted_proxies: str = ""
+
+    smtp_host: str = "localhost"
+    smtp_port: int = 587
+    smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
+    smtp_user: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    smtp_from: str = "ScriptRepo <no-reply@localhost>"
+    smtp_timeout: int = 15
+
+    @field_validator("public_base_url", "raw_base_url")
+    @classmethod
+    def _strip_slash(cls, v: str) -> str:
+        parts = urlsplit(v)
+        if parts.scheme not in ("http", "https") or not parts.netloc:
+            raise ValueError("must be an absolute http(s) URL")
+        return v.rstrip("/")
+
+    @cached_property
+    def public_origin(self) -> str:
+        parts = urlsplit(self.public_base_url)
+        return f"{parts.scheme}://{parts.netloc}"
+
+    @cached_property
+    def admin_networks(self) -> list[Network]:
+        return _parse_cidrs(self.admin_allowed_cidrs)
+
+    @cached_property
+    def trusted_proxy_networks(self) -> list[Network]:
+        return _parse_cidrs(self.trusted_proxies)
+
+    @property
+    def session_cookie_name(self) -> str:
+        # __Host- prefix: Secure, Path=/, no Domain -> never sent to the raw domain.
+        return "__Host-sr_session" if self.cookie_secure else "sr_session"
+
+    @property
+    def csrf_cookie_name(self) -> str:
+        return "__Host-sr_csrf" if self.cookie_secure else "sr_csrf"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()  # type: ignore[call-arg]

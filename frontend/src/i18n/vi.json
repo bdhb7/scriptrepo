@@ -1,0 +1,73 @@
+{
+  "app": { "name": "ScriptRepo" },
+  "nav": { "scripts": "Script", "users": "Người dùng", "audit": "Nhật ký", "logout": "Đăng xuất" },
+  "theme": { "light": "Sáng", "dark": "Tối", "system": "Theo hệ thống" },
+  "login": {
+    "title": "Đăng nhập",
+    "email": "Email",
+    "password": "Mật khẩu",
+    "submit": "Đăng nhập",
+    "forgot": "Quên mật khẩu?"
+  },
+  "invite": {
+    "title": "Đặt mật khẩu",
+    "welcome": "Xin chào {{name}} ({{email}}). Hãy đặt mật khẩu cho tài khoản của bạn.",
+    "password": "Mật khẩu mới (tối thiểu 12 ký tự)",
+    "confirm": "Nhập lại mật khẩu",
+    "submit": "Đặt mật khẩu",
+    "done": "Đã đặt mật khẩu. Bạn có thể đăng nhập.",
+    "mismatch": "Mật khẩu nhập lại không khớp"
+  },
+  "reauth": {
+    "title": "Xác nhận lại danh tính",
+    "body": "Thao tác này cần xác nhận mật khẩu (hiệu lực 10 phút).",
+    "submit": "Xác nhận",
+    "cancel": "Hủy"
+  },
+  "users": {
+    "title": "Người dùng",
+    "search": "Tìm theo email hoặc tên…",
+    "invite": "Mời người dùng",
+    "email": "Email",
+    "name": "Tên hiển thị",
+    "role": "Vai trò",
+    "status": "Trạng thái",
+    "lastLogin": "Đăng nhập gần nhất",
+    "actions": "Thao tác",
+    "send": "Gửi lời mời",
+    "disable": "Khóa",
+    "enable": "Mở khóa",
+    "unlock": "Gỡ khóa đăng nhập",
+    "resend": "Gửi lại lời mời",
+    "delete": "Xóa",
+    "confirmDelete": "Xóa người dùng {{email}}?",
+    "makeAdmin": "Đặt làm admin",
+    "makeUser": "Đặt làm user",
+    "locked": "Tạm khóa",
+    "never": "Chưa"
+  },
+  "role": { "admin": "Admin", "user": "User" },
+  "status": { "invited": "Đã mời", "active": "Hoạt động", "disabled": "Đã khóa" },
+  "home": { "placeholder": "Danh sách script sẽ có ở giai đoạn (c)." },
+  "common": { "loading": "Đang tải…", "save": "Lưu", "cancel": "Hủy" },
+  "errors": {
+    "invalid_credentials": "Email hoặc mật khẩu không đúng.",
+    "too_many_attempts": "Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau {{retry_after}} giây.",
+    "rate_limited": "Quá nhiều yêu cầu. Vui lòng thử lại sau.",
+    "invalid_token": "Liên kết không hợp lệ hoặc đã hết hạn.",
+    "weak_password": "Mật khẩu chưa đạt yêu cầu.",
+    "password_too_short": "Mật khẩu phải có ít nhất 12 ký tự.",
+    "password_too_long": "Mật khẩu quá dài.",
+    "password_too_common": "Mật khẩu quá phổ biến.",
+    "password_matches_email": "Mật khẩu không được trùng với email.",
+    "email_taken": "Email đã tồn tại.",
+    "last_admin": "Phải còn ít nhất một admin đang hoạt động.",
+    "cannot_disable_self": "Không thể tự khóa tài khoản của mình.",
+    "cannot_delete_self": "Không thể tự xóa tài khoản của mình.",
+    "cannot_change_own_role": "Không thể tự đổi vai trò.",
+    "admin_ip_not_allowed": "IP của bạn không được phép truy cập trang quản trị.",
+    "forbidden": "Bạn không có quyền.",
+    "validation_error": "Dữ liệu không hợp lệ.",
+    "generic": "Đã có lỗi xảy ra."
+  }
+}

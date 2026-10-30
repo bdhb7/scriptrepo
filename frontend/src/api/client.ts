@@ -1,0 +1,99 @@
+// Fetch wrapper: same-origin cookies, CSRF header, sudo (re-auth) prompt and retry.
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    public detail: Record<string, unknown> = {},
+  ) {
+    super(code);
+  }
+}
+
+const CSRF_COOKIES = ["__Host-sr_csrf", "sr_csrf"];
+const UNSAFE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+function readCsrfCookie(): string | null {
+  for (const part of document.cookie.split(";")) {
+    const [name, ...rest] = part.trim().split("=");
+    if (CSRF_COOKIES.includes(name)) return decodeURIComponent(rest.join("="));
+  }
+  return null;
+}
+
+async function ensureCsrf(force = false): Promise<string> {
+  const existing = readCsrfCookie();
+  if (existing && !force) return existing;
+  const res = await fetch("/api/auth/csrf", { credentials: "same-origin" });
+  const body = (await res.json()) as { csrf: string };
+  return body.csrf;
+}
+
+// The ReauthDialog registers itself here; resolves true when the user re-authenticated.
+type ReauthHandler = () => Promise<boolean>;
+let reauthHandler: ReauthHandler | null = null;
+export function setReauthHandler(handler: ReauthHandler | null) {
+  reauthHandler = handler;
+}
+
+type Options = { method?: string; body?: unknown; retry?: boolean };
+
+export async function api<T = unknown>(path: string, opts: Options = {}): Promise<T> {
+  const method = (opts.method ?? "GET").toUpperCase();
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+  if (UNSAFE.has(method)) headers["X-CSRF-Token"] = await ensureCsrf();
+
+  const res = await fetch(path, {
+    method,
+    headers,
+    credentials: "same-origin",
+    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+  });
+
+  if (res.ok) {
+    if (res.status === 204) return undefined as T;
+    const type = res.headers.get("content-type") ?? "";
+    return (type.includes("json") ? await res.json() : await res.text()) as T;
+  }
+
+  let detail: Record<string, unknown> = {};
+  try {
+    const body = await res.json();
+    detail = typeof body.detail === "object" && body.detail ? body.detail : {};
+  } catch {
+    /* non-JSON error */
+  }
+  const code = typeof detail.code === "string" ? detail.code : `http_${res.status}`;
+
+  if (opts.retry !== false) {
+    if (code === "csrf_invalid") {
+      await ensureCsrf(true);
+      return api<T>(path, { ...opts, retry: false });
+    }
+    if (code === "sudo_required" && reauthHandler && (await reauthHandler())) {
+      return api<T>(path, { ...opts, retry: false });
+    }
+  }
+  throw new ApiError(res.status, code, detail);
+}
+
+export type User = {
+  id: string;
+  email: string;
+  display_name: string;
+  role: "admin" | "user";
+  status: "invited" | "active" | "disabled";
+  mfa_required: boolean;
+  locale: string;
+  created_at: string;
+  last_login_at: string | null;
+  locked?: boolean;
+};
+
+export type Me = {
+  user: User;
+  session: { sudo_until: string | null; absolute_expires_at: string };
+};
+
+export type Page<T> = { items: T[]; total: number; page: number; page_size: number };

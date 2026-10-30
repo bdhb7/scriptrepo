@@ -1,0 +1,11 @@
+@import "tailwindcss";
+
+/* Class-based dark mode, driven by lib/theme.ts (Light / Dark / System). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+}
+:root.dark {
+  color-scheme: dark;
+}

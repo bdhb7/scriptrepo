@@ -1,0 +1,27 @@
+# Secrets
+.env
+*.age
+*.gpg
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+frontend/dist/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+
+# Backups
+backups/
+.pnpm-store/

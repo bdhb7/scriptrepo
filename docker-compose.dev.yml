@@ -1,0 +1,102 @@
+# Development stack. NOT for production (see docker-compose.yml in phase f).
+#   docker compose -f docker-compose.dev.yml up -d db mailpit
+#   docker compose -f docker-compose.dev.yml up app worker frontend
+#   docker compose -f docker-compose.dev.yml run --rm backend-test
+# Mailpit UI: http://localhost:8025   SPA: http://localhost:5173
+#
+# All passwords below are throw-away development values.
+
+x-backend-env: &backend-env
+  ENV: dev
+  LOG_LEVEL: INFO
+  SECRET_KEY: dev-only-secret-key-change-me-0123456789abcdef
+  DATABASE_URL: postgresql+psycopg://sr_app:dev-app-pw@db:5432/scriptrepo
+  MIGRATOR_DATABASE_URL: postgresql+psycopg://sr_migrator:dev-migrator-pw@db:5432/scriptrepo
+  PUBLIC_BASE_URL: http://localhost:5173
+  RAW_BASE_URL: http://localhost:8001
+  # Browsers treat http://localhost as a secure context, so Secure/__Host- cookies work.
+  COOKIE_SECURE: "true"
+  TRUSTED_PROXIES: 172.16.0.0/12
+  SMTP_HOST: mailpit
+  SMTP_PORT: "1025"
+  SMTP_SECURITY: none
+  SMTP_FROM: ScriptRepo <no-reply@scriptrepo.test>
+
+services:
+  db:
+    image: postgres:16.9-alpine
+    environment:
+      POSTGRES_PASSWORD: dev-superuser-pw
+      MIGRATOR_DB_PASSWORD: dev-migrator-pw
+      APP_DB_PASSWORD: dev-app-pw
+      RAW_DB_PASSWORD: dev-raw-pw
+      SR_DATABASES: scriptrepo scriptrepo_test
+    volumes:
+      - ./deploy/postgres/init:/docker-entrypoint-initdb.d:ro
+      - dev-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:v1.21.8
+    ports:
+      - "127.0.0.1:8025:8025"
+
+  app:
+    build: { context: ./backend, target: dev }
+    command: sh -c "alembic upgrade head && uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --reload --no-proxy-headers"
+    environment: *backend-env
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  worker:
+    build: { context: ./backend, target: dev }
+    command: python -m app.worker
+    environment: *backend-env
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db: { condition: service_healthy }
+
+  frontend:
+    image: node:22.16-alpine
+    working_dir: /app
+    command: sh -c "corepack enable && pnpm install --frozen-lockfile && pnpm dev --host 0.0.0.0"
+    environment:
+      VITE_API_PROXY: http://app:8000
+      CI: "true" # non-interactive pnpm
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+      # Keep the pnpm store inside the node_modules volume, not the bind-mounted source.
+      npm_config_store_dir: /app/node_modules/.pnpm-store
+    volumes:
+      - ./frontend:/app
+      - frontend-node-modules:/app/node_modules
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on: [app]
+
+  backend-test:
+    build: { context: ./backend, target: dev }
+    command: pytest
+    environment:
+      <<: *backend-env
+      ENV: test
+      DATABASE_URL: postgresql+psycopg://sr_app:dev-app-pw@db:5432/scriptrepo_test
+      MIGRATOR_DATABASE_URL: postgresql+psycopg://sr_migrator:dev-migrator-pw@db:5432/scriptrepo_test
+      PUBLIC_BASE_URL: https://testserver
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db: { condition: service_healthy }
+    profiles: [test]
+
+volumes:
+  dev-db:
+  frontend-node-modules:

@@ -1,0 +1,73 @@
+{
+  "app": { "name": "ScriptRepo" },
+  "nav": { "scripts": "Scripts", "users": "Users", "audit": "Audit log", "logout": "Sign out" },
+  "theme": { "light": "Light", "dark": "Dark", "system": "System" },
+  "login": {
+    "title": "Sign in",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "forgot": "Forgot password?"
+  },
+  "invite": {
+    "title": "Set your password",
+    "welcome": "Hello {{name}} ({{email}}). Choose a password for your account.",
+    "password": "New password (at least 12 characters)",
+    "confirm": "Repeat password",
+    "submit": "Set password",
+    "done": "Password set. You can now sign in.",
+    "mismatch": "Passwords do not match"
+  },
+  "reauth": {
+    "title": "Confirm your identity",
+    "body": "This action requires your password (valid for 10 minutes).",
+    "submit": "Confirm",
+    "cancel": "Cancel"
+  },
+  "users": {
+    "title": "Users",
+    "search": "Search by email or name…",
+    "invite": "Invite user",
+    "email": "Email",
+    "name": "Display name",
+    "role": "Role",
+    "status": "Status",
+    "lastLogin": "Last sign-in",
+    "actions": "Actions",
+    "send": "Send invitation",
+    "disable": "Disable",
+    "enable": "Enable",
+    "unlock": "Clear lockout",
+    "resend": "Resend invitation",
+    "delete": "Delete",
+    "confirmDelete": "Delete user {{email}}?",
+    "makeAdmin": "Make admin",
+    "makeUser": "Make user",
+    "locked": "Locked out",
+    "never": "Never"
+  },
+  "role": { "admin": "Admin", "user": "User" },
+  "status": { "invited": "Invited", "active": "Active", "disabled": "Disabled" },
+  "home": { "placeholder": "The script list arrives in phase (c)." },
+  "common": { "loading": "Loading…", "save": "Save", "cancel": "Cancel" },
+  "errors": {
+    "invalid_credentials": "Incorrect email or password.",
+    "too_many_attempts": "Too many failed attempts. Try again in {{retry_after}} seconds.",
+    "rate_limited": "Too many requests. Please try again later.",
+    "invalid_token": "This link is invalid or has expired.",
+    "weak_password": "The password does not meet the requirements.",
+    "password_too_short": "Password must be at least 12 characters.",
+    "password_too_long": "Password is too long.",
+    "password_too_common": "Password is too common.",
+    "password_matches_email": "Password must not match your email.",
+    "email_taken": "Email already exists.",
+    "last_admin": "At least one active admin must remain.",
+    "cannot_disable_self": "You cannot disable your own account.",
+    "cannot_delete_self": "You cannot delete your own account.",
+    "cannot_change_own_role": "You cannot change your own role.",
+    "admin_ip_not_allowed": "Your IP is not allowed to access the admin panel.",
+    "forbidden": "You do not have permission.",
+    "validation_error": "Invalid input.",
+    "generic": "Something went wrong."
+  }
+}
