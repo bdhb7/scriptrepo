@@ -13,16 +13,49 @@ from app.security.sessions import has_sudo, load_session
 DB = Annotated[Session, Depends(get_db)]
 
 
-def current_session(request: Request, db: DB) -> UserSession:
+def any_session(request: Request, db: DB) -> UserSession:
     sess = load_session(db, request)
     if sess is None:
         raise ApiError(401, "not_authenticated")
-    if sess.state != "active":
+    return sess
+
+
+AnySession = Annotated[UserSession, Depends(any_session)]
+
+
+def current_session(sess: AnySession) -> UserSession:
+    if sess.state == "pending_mfa":
         raise ApiError(401, "mfa_pending")
+    if sess.state == "mfa_setup":
+        raise ApiError(403, "mfa_setup_required")
     return sess
 
 
 CurrentSession = Annotated[UserSession, Depends(current_session)]
+
+
+def pending_session(sess: AnySession) -> UserSession:
+    """Password verified, second factor outstanding."""
+    if sess.state != "pending_mfa":
+        raise ApiError(401, "not_authenticated")
+    return sess
+
+
+PendingSession = Annotated[UserSession, Depends(pending_session)]
+
+
+def enrolling_session(sess: AnySession) -> UserSession:
+    """May add a second factor: a full session in sudo mode, or a session that is
+    required to enrol before it can do anything else."""
+    if sess.state == "mfa_setup":
+        return sess
+    sess = current_session(sess)
+    if not has_sudo(sess):
+        raise ApiError(403, "sudo_required")
+    return sess
+
+
+EnrollingSession = Annotated[UserSession, Depends(enrolling_session)]
 
 
 def current_user(sess: CurrentSession) -> User:

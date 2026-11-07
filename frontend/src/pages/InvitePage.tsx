@@ -6,11 +6,7 @@ import { Link } from "react-router";
 import { api } from "../api/client";
 import { Alert, Button, Card, Field } from "../components/ui";
 import { errorMessage } from "../lib/errors";
-
-// Token arrives in the URL fragment (#token=...), which browsers never send to servers.
-function tokenFromHash(): string {
-  return new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "";
-}
+import { dropHash, tokenFromHash } from "../lib/hashToken";
 
 export function InvitePage() {
   const { t } = useTranslation();
@@ -39,7 +35,7 @@ export function InvitePage() {
     }
     try {
       await api("/api/auth/invite/accept", { method: "POST", body: { token, password } });
-      history.replaceState(null, "", window.location.pathname); // drop token from the URL
+      dropHash();
       setDone(true);
     } catch (err) {
       setError(errorMessage(t, err));

@@ -22,13 +22,18 @@ def create_session(
     s = get_settings()
     now = utcnow()
     token = new_token(32)
+    # Half-authenticated sessions only live long enough to finish the second factor.
+    lifetime = {
+        "pending_mfa": timedelta(minutes=s.mfa_pending_minutes),
+        "mfa_setup": timedelta(minutes=s.mfa_setup_minutes),
+    }.get(state, timedelta(hours=s.session_absolute_hours))
     sess = UserSession(
         token_hash=hash_token(token),
         user_id=user.id,
         state=state,
         created_at=now,
         last_seen_at=now,
-        absolute_expires_at=now + timedelta(hours=s.session_absolute_hours),
+        absolute_expires_at=now + lifetime,
         # A fresh full login counts as recent authentication.
         sudo_until=now + timedelta(minutes=s.sudo_minutes) if sudo and state == "active" else None,
         ip=client_ip(request),

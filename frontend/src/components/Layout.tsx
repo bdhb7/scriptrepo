@@ -70,7 +70,10 @@ export function Layout() {
             </select>
             {me && (
               <>
-                <span className="hidden text-zinc-500 sm:inline">{me.user.email}</span>
+                <NavLink to="/account/security" className={navClass} title={t("security.title")}>
+                  <span className="hidden sm:inline">{me.user.email}</span>
+                  <span className="sm:hidden">{t("security.short")}</span>
+                </NavLink>
                 <button onClick={logout} className="rounded px-2 py-1 hover:bg-zinc-100 dark:hover:bg-zinc-900">
                   {t("nav.logout")}
                 </button>

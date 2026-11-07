@@ -31,6 +31,185 @@ TEMPLATES: dict[str, dict[str, tuple[str, str]]] = {
             "SMTP configuration works. Sent by $actor.\n",
         ),
     },
+    "password_reset": {
+        "vi": (
+            "ScriptRepo: đặt lại mật khẩu",
+            "Xin chào $name,\n\n"
+            "Có yêu cầu đặt lại mật khẩu cho tài khoản ScriptRepo của bạn.\n"
+            "Bấm vào liên kết dưới đây (hết hạn sau $minutes phút, dùng 1 lần):\n\n"
+            "$link\n\n"
+            "Nếu không phải bạn yêu cầu, hãy bỏ qua email này; mật khẩu sẽ không thay đổi.\n",
+        ),
+        "en": (
+            "ScriptRepo: reset your password",
+            "Hello $name,\n\n"
+            "Someone asked to reset the password of your ScriptRepo account.\n"
+            "Open the link below (expires in $minutes minutes, single use):\n\n"
+            "$link\n\n"
+            "If this was not you, ignore this email; your password will not change.\n",
+        ),
+    },
+    "password_changed": {
+        "vi": (
+            "ScriptRepo: mật khẩu đã được thay đổi",
+            "Xin chào $name,\n\n"
+            "Mật khẩu tài khoản ScriptRepo của bạn vừa được thay đổi lúc $time (IP $ip).\n"
+            "Mọi phiên đăng nhập khác đã bị đăng xuất.\n\n"
+            "Nếu không phải bạn, hãy dùng chức năng quên mật khẩu ngay và báo quản trị viên.\n",
+        ),
+        "en": (
+            "ScriptRepo: your password was changed",
+            "Hello $name,\n\n"
+            "The password of your ScriptRepo account was changed at $time (IP $ip).\n"
+            "All other sessions have been signed out.\n\n"
+            "If this was not you, reset your password now and contact an administrator.\n",
+        ),
+    },
+    "new_signin": {
+        "vi": (
+            "ScriptRepo: đăng nhập từ thiết bị mới",
+            "Xin chào $name,\n\n"
+            "Tài khoản của bạn vừa đăng nhập từ một thiết bị hoặc địa chỉ IP mới:\n\n"
+            "  Thời gian: $time\n  IP: $ip\n  Trình duyệt: $user_agent\n\n"
+            "Nếu không phải bạn, hãy đổi mật khẩu, đăng xuất các phiên lạ trong trang "
+            "Bảo mật và báo quản trị viên.\n",
+        ),
+        "en": (
+            "ScriptRepo: sign-in from a new device",
+            "Hello $name,\n\n"
+            "Your account was just used to sign in from a new device or IP address:\n\n"
+            "  Time: $time\n  IP: $ip\n  Browser: $user_agent\n\n"
+            "If this was not you, change your password, sign out unknown sessions on the "
+            "Security page and contact an administrator.\n",
+        ),
+    },
+    "mfa_disabled": {
+        "vi": (
+            "ScriptRepo: xác thực 2 lớp đã bị tắt",
+            "Xin chào $name,\n\n"
+            "Phương thức xác thực 2 lớp ($method) của tài khoản bạn đã bị gỡ lúc $time "
+            "bởi $actor.\n\n"
+            "Nếu không phải bạn hoặc bạn không yêu cầu, hãy báo quản trị viên ngay.\n",
+        ),
+        "en": (
+            "ScriptRepo: two-factor authentication removed",
+            "Hello $name,\n\n"
+            "A two-factor method ($method) was removed from your account at $time "
+            "by $actor.\n\n"
+            "If this was not you or you did not ask for it, contact an administrator now.\n",
+        ),
+    },
+    "recovery_code_used": {
+        "vi": (
+            "ScriptRepo: mã khôi phục vừa được sử dụng",
+            "Xin chào $name,\n\n"
+            "Một mã khôi phục 2FA của bạn vừa được dùng để đăng nhập lúc $time (IP $ip).\n"
+            "Còn lại $remaining mã. Hãy tạo bộ mã mới trong trang Bảo mật nếu sắp hết.\n\n"
+            "Nếu không phải bạn, hãy báo quản trị viên ngay.\n",
+        ),
+        "en": (
+            "ScriptRepo: a recovery code was used",
+            "Hello $name,\n\n"
+            "One of your 2FA recovery codes was used to sign in at $time (IP $ip).\n"
+            "$remaining codes remain. Generate a new set on the Security page if you are "
+            "running low.\n\n"
+            "If this was not you, contact an administrator now.\n",
+        ),
+    },
+    "email_otp": {
+        "vi": (
+            "ScriptRepo: mã xác thực đăng nhập",
+            "Mã xác thực ScriptRepo của bạn là:\n\n    $code\n\n"
+            "Mã hết hạn sau $minutes phút. Không chia sẻ mã này với bất kỳ ai.\n",
+        ),
+        "en": (
+            "ScriptRepo: sign-in verification code",
+            "Your ScriptRepo verification code is:\n\n    $code\n\n"
+            "It expires in $minutes minutes. Never share this code with anyone.\n",
+        ),
+    },
+    "email_change_confirm": {
+        "vi": (
+            "ScriptRepo: xác nhận địa chỉ email mới",
+            "Xin chào $name,\n\n"
+            "Có yêu cầu đổi email đăng nhập ScriptRepo sang địa chỉ này.\n"
+            "Bấm vào liên kết dưới đây để xác nhận (hết hạn sau $hours giờ):\n\n"
+            "$link\n\n"
+            "Nếu không phải bạn yêu cầu, hãy bỏ qua email này.\n",
+        ),
+        "en": (
+            "ScriptRepo: confirm your new email address",
+            "Hello $name,\n\n"
+            "Someone asked to change a ScriptRepo sign-in email to this address.\n"
+            "Open the link below to confirm (expires in $hours hours):\n\n"
+            "$link\n\n"
+            "If this was not you, ignore this email.\n",
+        ),
+    },
+    "email_change_taken": {
+        "vi": (
+            "ScriptRepo: yêu cầu đổi email",
+            "Có yêu cầu đổi email đăng nhập ScriptRepo sang địa chỉ này, nhưng địa chỉ này "
+            "đã gắn với một tài khoản khác nên yêu cầu không được thực hiện.\n\n"
+            "Nếu không phải bạn yêu cầu, hãy bỏ qua email này.\n",
+        ),
+        "en": (
+            "ScriptRepo: email change request",
+            "Someone asked to change a ScriptRepo sign-in email to this address, but it already "
+            "belongs to another account, so nothing was changed.\n\n"
+            "If this was not you, ignore this email.\n",
+        ),
+    },
+    "email_change_notice": {
+        "vi": (
+            "ScriptRepo: có yêu cầu đổi email tài khoản",
+            "Xin chào $name,\n\n"
+            "Lúc $time có yêu cầu đổi email đăng nhập của bạn sang $new_email.\n"
+            "Thay đổi chỉ có hiệu lực khi địa chỉ mới được xác nhận.\n\n"
+            "NẾU KHÔNG PHẢI BẠN: bấm liên kết dưới đây để khóa tài khoản ngay, hủy yêu cầu "
+            "và đăng xuất mọi phiên (hiệu lực $days ngày):\n\n"
+            "$link\n",
+        ),
+        "en": (
+            "ScriptRepo: email change requested",
+            "Hello $name,\n\n"
+            "At $time someone asked to change your sign-in email to $new_email.\n"
+            "The change only takes effect once the new address is confirmed.\n\n"
+            "IF THIS WAS NOT YOU: open the link below to lock the account immediately, cancel "
+            "the request and sign out every session (valid for $days days):\n\n"
+            "$link\n",
+        ),
+    },
+    "email_changed": {
+        "vi": (
+            "ScriptRepo: email tài khoản đã được đổi",
+            "Xin chào $name,\n\n"
+            "Email đăng nhập của bạn đã được đổi sang $new_email lúc $time.\n\n"
+            "NẾU KHÔNG PHẢI BẠN: bấm liên kết dưới đây để khóa tài khoản, khôi phục email cũ "
+            "và đăng xuất mọi phiên (hiệu lực $days ngày):\n\n"
+            "$link\n",
+        ),
+        "en": (
+            "ScriptRepo: your account email was changed",
+            "Hello $name,\n\n"
+            "Your sign-in email was changed to $new_email at $time.\n\n"
+            "IF THIS WAS NOT YOU: open the link below to lock the account, restore the old "
+            "email and sign out every session (valid for $days days):\n\n"
+            "$link\n",
+        ),
+    },
+    "admin_alert": {
+        "vi": (
+            "[ScriptRepo] Cảnh báo bảo mật: $event",
+            "Sự kiện: $event\nThời gian: $time\n\n$details\n\n"
+            "Xem chi tiết trong Nhật ký kiểm toán.\n",
+        ),
+        "en": (
+            "[ScriptRepo] Security alert: $event",
+            "Event: $event\nTime: $time\n\n$details\n\n"
+            "See the audit log for details.\n",
+        ),
+    },
 }
 
 

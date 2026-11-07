@@ -1,7 +1,18 @@
 {
-  "app": { "name": "ScriptRepo" },
-  "nav": { "scripts": "Script", "users": "Người dùng", "audit": "Nhật ký", "logout": "Đăng xuất" },
-  "theme": { "light": "Sáng", "dark": "Tối", "system": "Theo hệ thống" },
+  "app": {
+    "name": "ScriptRepo"
+  },
+  "nav": {
+    "scripts": "Script",
+    "users": "Người dùng",
+    "audit": "Nhật ký",
+    "logout": "Đăng xuất"
+  },
+  "theme": {
+    "light": "Sáng",
+    "dark": "Tối",
+    "system": "Theo hệ thống"
+  },
   "login": {
     "title": "Đăng nhập",
     "email": "Email",
@@ -20,7 +31,7 @@
   },
   "reauth": {
     "title": "Xác nhận lại danh tính",
-    "body": "Thao tác này cần xác nhận mật khẩu (hiệu lực 10 phút).",
+    "body": "Thao tác này cần xác nhận lại danh tính (hiệu lực 10 phút).",
     "submit": "Xác nhận",
     "cancel": "Hủy"
   },
@@ -44,12 +55,29 @@
     "makeAdmin": "Đặt làm admin",
     "makeUser": "Đặt làm user",
     "locked": "Tạm khóa",
-    "never": "Chưa"
+    "never": "Chưa",
+    "mfaPending": "Chưa có 2FA",
+    "resetMfa": "Reset 2FA",
+    "confirmResetMfa": "Gỡ toàn bộ 2FA của {{email}}? Người dùng sẽ phải thiết lập lại."
   },
-  "role": { "admin": "Admin", "user": "User" },
-  "status": { "invited": "Đã mời", "active": "Hoạt động", "disabled": "Đã khóa" },
-  "home": { "placeholder": "Danh sách script sẽ có ở giai đoạn (c)." },
-  "common": { "loading": "Đang tải…", "save": "Lưu", "cancel": "Hủy" },
+  "role": {
+    "admin": "Admin",
+    "user": "User"
+  },
+  "status": {
+    "invited": "Đã mời",
+    "active": "Hoạt động",
+    "disabled": "Đã khóa"
+  },
+  "home": {
+    "placeholder": "Danh sách script sẽ có ở giai đoạn (c)."
+  },
+  "common": {
+    "loading": "Đang tải…",
+    "save": "Lưu",
+    "cancel": "Hủy",
+    "saved": "Đã lưu."
+  },
   "errors": {
     "invalid_credentials": "Email hoặc mật khẩu không đúng.",
     "too_many_attempts": "Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau {{retry_after}} giây.",
@@ -68,6 +96,133 @@
     "admin_ip_not_allowed": "IP của bạn không được phép truy cập trang quản trị.",
     "forbidden": "Bạn không có quyền.",
     "validation_error": "Dữ liệu không hợp lệ.",
-    "generic": "Đã có lỗi xảy ra."
+    "generic": "Đã có lỗi xảy ra.",
+    "invalid_code": "Mã không đúng hoặc đã được dùng.",
+    "mfa_pending": "Cần hoàn tất xác thực 2 lớp.",
+    "mfa_setup_required": "Cần thiết lập xác thực 2 lớp trước.",
+    "mfa_session_expired": "Phiên xác thực đã hết hạn hoặc nhập sai quá nhiều lần. Hãy đăng nhập lại.",
+    "method_not_available": "Phương thức này chưa được thiết lập.",
+    "password_breached": "Mật khẩu này đã xuất hiện trong các vụ lộ dữ liệu. Hãy chọn mật khẩu khác.",
+    "password_reused": "Không được dùng lại mật khẩu gần đây.",
+    "admin_requires_mfa": "Admin phải giữ ít nhất một ứng dụng xác thực hoặc passkey.",
+    "last_mfa_admin": "Phải còn ít nhất một admin đang hoạt động có xác thực 2 lớp.",
+    "mfa_required": "Tài khoản bắt buộc 2FA nên không thể gỡ phương thức cuối cùng.",
+    "admin_email_otp_forbidden": "Admin không được dùng mã qua email làm 2FA.",
+    "already_enabled": "Phương thức này đã được bật.",
+    "webauthn_invalid": "Không xác minh được passkey.",
+    "webauthn_exists": "Passkey này đã được đăng ký.",
+    "too_many_passkeys": "Đã đạt số passkey tối đa (10).",
+    "mfa_not_enabled": "Chưa bật xác thực 2 lớp.",
+    "same_email": "Email mới trùng email hiện tại.",
+    "cannot_reset_own_mfa": "Không thể tự reset 2FA của mình.",
+    "not_found": "Không tìm thấy.",
+    "sudo_required": "Cần xác nhận lại danh tính.",
+    "not_authenticated": "Bạn chưa đăng nhập."
+  },
+  "mfa": {
+    "title": "Xác thực 2 lớp",
+    "sectionTitle": "Xác thực 2 lớp (2FA)",
+    "code": "Mã xác thực",
+    "verify": "Xác nhận",
+    "on": "Đang bật",
+    "add": "Thêm",
+    "remove": "Gỡ",
+    "confirmRemove": "Gỡ phương thức xác thực này?",
+    "method": {
+      "totp": "Ứng dụng xác thực",
+      "webauthn": "Passkey / khóa bảo mật",
+      "email": "Mã qua email",
+      "recovery": "Mã khôi phục"
+    },
+    "prompt": {
+      "totp": "Nhập mã 6 số trong ứng dụng xác thực (Google Authenticator, Microsoft Authenticator, Aegis…).",
+      "email": "Bấm gửi mã, rồi nhập mã 6 số trong email (hết hạn sau 5 phút).",
+      "recovery": "Nhập một trong các mã khôi phục bạn đã lưu. Mỗi mã chỉ dùng được 1 lần."
+    },
+    "totp": {
+      "start": "Thiết lập ứng dụng xác thực",
+      "scan": "Quét mã QR bằng ứng dụng xác thực, rồi nhập mã 6 số để xác nhận.",
+      "qrAlt": "Mã QR thiết lập TOTP",
+      "manual": "Không quét được? Nhập khóa thủ công",
+      "confirm": "Bật"
+    },
+    "webauthn": {
+      "unsupported": "Trình duyệt này không hỗ trợ passkey.",
+      "cancelled": "Thao tác với passkey đã bị hủy hoặc hết thời gian.",
+      "name": "Tên gợi nhớ",
+      "add": "Đăng ký passkey",
+      "use": "Dùng passkey",
+      "added": "Thêm lúc",
+      "lastUsed": "dùng gần nhất"
+    },
+    "email": {
+      "hint": "Mã 6 số sẽ được gửi tới email đăng nhập của bạn. Kém an toàn hơn ứng dụng xác thực hoặc passkey.",
+      "send": "Gửi mã",
+      "confirm": "Bật",
+      "resend": "Gửi lại",
+      "sent": "Đã gửi mã tới email của bạn."
+    },
+    "recovery": {
+      "title": "Mã khôi phục",
+      "label": "Mã khôi phục",
+      "once": "Lưu các mã này ở nơi an toàn. Chúng chỉ hiển thị một lần và giúp bạn đăng nhập khi mất thiết bị xác thực.",
+      "copy": "Sao chép",
+      "download": "Tải về .txt",
+      "saved": "Tôi đã lưu các mã này",
+      "continue": "Tiếp tục",
+      "remaining": "còn {{count}} mã",
+      "regenerate": "Tạo bộ mã mới",
+      "confirmRegenerate": "Tạo bộ mã mới? Các mã cũ sẽ không dùng được nữa."
+    },
+    "setup": {
+      "title": "Thiết lập xác thực 2 lớp",
+      "why": "Tài khoản của bạn bắt buộc dùng xác thực 2 lớp. Hãy thiết lập một phương thức để tiếp tục."
+    }
+  },
+  "forgot": {
+    "title": "Quên mật khẩu",
+    "body": "Nhập email đăng nhập. Nếu tài khoản tồn tại, chúng tôi sẽ gửi liên kết đặt lại mật khẩu (hết hạn sau 30 phút).",
+    "submit": "Gửi liên kết",
+    "sent": "Nếu email này có tài khoản, liên kết đặt lại mật khẩu đã được gửi. Hãy kiểm tra hộp thư."
+  },
+  "reset": {
+    "title": "Đặt lại mật khẩu",
+    "submit": "Đặt mật khẩu mới",
+    "done": "Đã đặt lại mật khẩu. Mọi phiên đăng nhập cũ đã bị đăng xuất."
+  },
+  "emailChange": {
+    "title": "Đổi email đăng nhập",
+    "current": "Email hiện tại: {{email}}",
+    "new": "Email mới",
+    "submit": "Gửi yêu cầu",
+    "sent": "Đã gửi liên kết xác nhận tới {{email}}. Email cũ cũng nhận được thông báo kèm liên kết khóa khẩn cấp.",
+    "confirmTitle": "Xác nhận email mới",
+    "confirmBody": "Bấm nút dưới đây để xác nhận đổi email đăng nhập. Mọi phiên đăng nhập sẽ bị đăng xuất.",
+    "confirmButton": "Xác nhận đổi email",
+    "confirmed": "Email đăng nhập đã được đổi sang {{email}}."
+  },
+  "lock": {
+    "title": "Khóa tài khoản khẩn cấp",
+    "body": "Nếu bạn KHÔNG yêu cầu đổi email cho tài khoản {{email}}, hãy khóa tài khoản ngay. Mọi phiên sẽ bị đăng xuất, email cũ được khôi phục và quản trị viên được thông báo.",
+    "submit": "Khóa tài khoản ngay",
+    "done": "Tài khoản đã bị khóa. Hãy liên hệ quản trị viên để mở lại."
+  },
+  "security": {
+    "title": "Tài khoản & bảo mật",
+    "short": "Tài khoản",
+    "profile": "Hồ sơ",
+    "emailLanguage": "Ngôn ngữ email",
+    "password": "Mật khẩu",
+    "currentPassword": "Mật khẩu hiện tại",
+    "changePassword": "Đổi mật khẩu",
+    "passwordHint": "Đổi mật khẩu sẽ đăng xuất mọi phiên khác.",
+    "passwordChanged": "Đã đổi mật khẩu."
+  },
+  "sessions": {
+    "title": "Phiên đăng nhập",
+    "lastSeen": "hoạt động",
+    "current": "Phiên này",
+    "revoke": "Đăng xuất",
+    "revokeOthers": "Đăng xuất mọi phiên khác"
   }
 }

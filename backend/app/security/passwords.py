@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.models import PasswordHistory, User
 from app.models.base import utcnow
+from app.security import hibp
 
 # argon2id, RFC 9106 "low memory" profile (t=3, m=64 MiB, p=4).
 _hasher = PasswordHasher()
@@ -70,6 +71,18 @@ def reused_recent_password(db: Session, user: User, password: str) -> bool:
     if user.password_hash and user.password_hash not in candidates:
         candidates.insert(0, user.password_hash)
     return any(verify_password(h, password) for h in candidates[:n])
+
+
+def new_password_errors(db: Session, user: User, password: str) -> list[str]:
+    """Everything a new password must pass: policy, breach corpus, recent history."""
+    errors = policy_errors(password, user.email)
+    if errors:
+        return errors
+    if hibp.is_breached(password):
+        return ["password_breached"]
+    if reused_recent_password(db, user, password):
+        return ["password_reused"]
+    return []
 
 
 def set_password(db: Session, user: User, password: str) -> None:

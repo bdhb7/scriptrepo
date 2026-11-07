@@ -29,13 +29,15 @@ from app.schemas import (
     UserUpdateIn,
 )
 from app.security import ratelimit
-from app.services import audit, settings_store
+from app.security.sessions import revoke_user_sessions
+from app.services import alerts, audit, mfa, settings_store
 from app.services.users import (
     InvariantError,
     change_role,
     create_invited_user,
     disable_user,
-    ensure_not_last_admin,
+    ensure_admin_removable,
+    ensure_not_last_mfa_admin,
     send_invite,
 )
 
@@ -57,6 +59,20 @@ def _get_user(db: Session, user_id: uuid.UUID) -> User:
     if user is None:
         raise ApiError(404, "not_found")
     return user
+
+
+def _admin_created(db: Session, request: Request, admin: User, user: User) -> None:
+    audit.record(db, "user.admin_created", actor=admin, request=request,
+                 target_type="user", target_id=user.id)
+    alerts.notify_admins(db, "admin_created",
+                         f"Account: {user.email}\nBy: {admin.email}", exclude=admin)
+
+
+def _require_mfa_now(db: Session, user: User) -> None:
+    """MFA just became mandatory: sessions without a usable factor must log in again
+    (and will be sent to enrolment)."""
+    if not user.usable_mfa_methods:
+        revoke_user_sessions(db, user.id, "mfa_required")
 
 
 def _invariant(fn, *args) -> None:
@@ -105,8 +121,7 @@ def create_user(
     audit.record(db, "user.invited", actor=admin, request=request, target_type="user",
                  target_id=user.id, meta={"email": user.email, "role": user.role})
     if user.role == "admin":
-        audit.record(db, "user.admin_created", actor=admin, request=request,
-                     target_type="user", target_id=user.id)
+        _admin_created(db, request, admin, user)
     db.commit()
     return _out(user)
 
@@ -136,12 +151,13 @@ def update_user(
             raise ApiError(409, "admin_requires_mfa")
         user.mfa_required = body.mfa_required
         changes["mfa_required"] = body.mfa_required
+        if body.mfa_required:
+            _require_mfa_now(db, user)
     if changes:
         audit.record(db, "user.updated", actor=admin, request=request, target_type="user",
                      target_id=user.id, meta=changes)
         if changes.get("role") == "admin":
-            audit.record(db, "user.admin_created", actor=admin, request=request,
-                         target_type="user", target_id=user.id)
+            _admin_created(db, request, admin, user)
         db.commit()
     return _out(user)
 
@@ -200,6 +216,31 @@ def unlock(
     return _out(user)
 
 
+@router.post("/users/{user_id}/reset-mfa")
+def reset_mfa(
+    user_id: uuid.UUID, request: Request, db: DB, admin: AdminUser, _: SudoSession
+) -> AdminUserOut:
+    """For users who lost their authenticator. They must enrol again at next login if
+    2FA is mandatory for them."""
+    user = _get_user(db, user_id)
+    if user.id == admin.id:
+        raise ApiError(409, "cannot_reset_own_mfa")
+    if not user.mfa_methods:
+        return _out(user)
+    _invariant(ensure_not_last_mfa_admin, db, user)
+    removed = mfa.reset_all(db, user)
+    revoke_user_sessions(db, user.id, "mfa_reset")
+    audit.record(db, "mfa.reset", actor=admin, request=request, target_type="user",
+                 target_id=user.id, meta={"methods": removed})
+    label = ", ".join(removed)
+    alerts.notify_user(db, user, "mfa_disabled", request, method=label, actor=admin.email)
+    alerts.notify_admins(db, "mfa_disabled",
+                         f"Account: {user.email}\nMethods: {label}\nBy: {admin.email}",
+                         exclude=admin)
+    db.commit()
+    return _out(user)
+
+
 @router.delete("/users/{user_id}", status_code=204)
 def delete_user(
     user_id: uuid.UUID,
@@ -212,7 +253,7 @@ def delete_user(
     user = _get_user(db, user_id)
     if user.id == admin.id:
         raise ApiError(409, "cannot_delete_self")
-    _invariant(ensure_not_last_admin, db, user)
+    _invariant(ensure_admin_removable, db, user)
     if transfer_to is not None:
         target = _get_user(db, transfer_to)
         if target.status != "active" or target.id == user.id:
@@ -237,8 +278,13 @@ def put_settings(
     body: SettingsIn, request: Request, db: DB, admin: AdminUser, _: SudoSession
 ) -> dict:
     changes = body.model_dump(exclude_none=True)
+    enforce_now = changes.get("enforce_mfa_all") and not settings_store.get(db, "enforce_mfa_all")
     for key, value in changes.items():
         settings_store.put(db, key, value, admin.id)
+    if enforce_now:
+        for user in db.scalars(select(User).where(User.status == "active")):
+            if user.id != admin.id:
+                _require_mfa_now(db, user)
     if changes:
         audit.record(db, "settings.updated", actor=admin, request=request, meta=changes)
         db.commit()

@@ -13,6 +13,9 @@ dependencies = [
     "pydantic-settings>=2.9.1",
     "email-validator>=2.2.0",
     "argon2-cffi>=23.1.0",
+    "cryptography>=45",
+    "webauthn>=2.5",
+    "segno>=1.6",
 ]
 
 [dependency-groups]

@@ -1,7 +1,18 @@
 {
-  "app": { "name": "ScriptRepo" },
-  "nav": { "scripts": "Scripts", "users": "Users", "audit": "Audit log", "logout": "Sign out" },
-  "theme": { "light": "Light", "dark": "Dark", "system": "System" },
+  "app": {
+    "name": "ScriptRepo"
+  },
+  "nav": {
+    "scripts": "Scripts",
+    "users": "Users",
+    "audit": "Audit log",
+    "logout": "Sign out"
+  },
+  "theme": {
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
   "login": {
     "title": "Sign in",
     "email": "Email",
@@ -20,7 +31,7 @@
   },
   "reauth": {
     "title": "Confirm your identity",
-    "body": "This action requires your password (valid for 10 minutes).",
+    "body": "This action requires you to confirm your identity (valid for 10 minutes).",
     "submit": "Confirm",
     "cancel": "Cancel"
   },
@@ -44,12 +55,29 @@
     "makeAdmin": "Make admin",
     "makeUser": "Make user",
     "locked": "Locked out",
-    "never": "Never"
+    "never": "Never",
+    "mfaPending": "No 2FA yet",
+    "resetMfa": "Reset 2FA",
+    "confirmResetMfa": "Remove all 2FA methods of {{email}}? They will have to set it up again."
   },
-  "role": { "admin": "Admin", "user": "User" },
-  "status": { "invited": "Invited", "active": "Active", "disabled": "Disabled" },
-  "home": { "placeholder": "The script list arrives in phase (c)." },
-  "common": { "loading": "Loading…", "save": "Save", "cancel": "Cancel" },
+  "role": {
+    "admin": "Admin",
+    "user": "User"
+  },
+  "status": {
+    "invited": "Invited",
+    "active": "Active",
+    "disabled": "Disabled"
+  },
+  "home": {
+    "placeholder": "The script list arrives in phase (c)."
+  },
+  "common": {
+    "loading": "Loading…",
+    "save": "Save",
+    "cancel": "Cancel",
+    "saved": "Saved."
+  },
   "errors": {
     "invalid_credentials": "Incorrect email or password.",
     "too_many_attempts": "Too many failed attempts. Try again in {{retry_after}} seconds.",
@@ -68,6 +96,133 @@
     "admin_ip_not_allowed": "Your IP is not allowed to access the admin panel.",
     "forbidden": "You do not have permission.",
     "validation_error": "Invalid input.",
-    "generic": "Something went wrong."
+    "generic": "Something went wrong.",
+    "invalid_code": "The code is wrong or was already used.",
+    "mfa_pending": "Finish two-factor authentication first.",
+    "mfa_setup_required": "Set up two-factor authentication first.",
+    "mfa_session_expired": "The verification step expired or had too many wrong codes. Sign in again.",
+    "method_not_available": "This method is not set up.",
+    "password_breached": "This password appears in known data breaches. Choose another one.",
+    "password_reused": "You cannot reuse a recent password.",
+    "admin_requires_mfa": "Admins must keep at least one authenticator app or passkey.",
+    "last_mfa_admin": "At least one active admin with two-factor authentication must remain.",
+    "mfa_required": "2FA is mandatory for this account, so the last method cannot be removed.",
+    "admin_email_otp_forbidden": "Admins cannot use email codes as 2FA.",
+    "already_enabled": "This method is already enabled.",
+    "webauthn_invalid": "The passkey could not be verified.",
+    "webauthn_exists": "This passkey is already registered.",
+    "too_many_passkeys": "Maximum number of passkeys (10) reached.",
+    "mfa_not_enabled": "Two-factor authentication is not enabled.",
+    "same_email": "The new email is the same as the current one.",
+    "cannot_reset_own_mfa": "You cannot reset your own 2FA.",
+    "not_found": "Not found.",
+    "sudo_required": "Please confirm your identity.",
+    "not_authenticated": "You are not signed in."
+  },
+  "mfa": {
+    "title": "Two-factor authentication",
+    "sectionTitle": "Two-factor authentication (2FA)",
+    "code": "Verification code",
+    "verify": "Verify",
+    "on": "On",
+    "add": "Add",
+    "remove": "Remove",
+    "confirmRemove": "Remove this authentication method?",
+    "method": {
+      "totp": "Authenticator app",
+      "webauthn": "Passkey / security key",
+      "email": "Email code",
+      "recovery": "Recovery code"
+    },
+    "prompt": {
+      "totp": "Enter the 6-digit code from your authenticator app (Google Authenticator, Microsoft Authenticator, Aegis…).",
+      "email": "Send a code, then enter the 6 digits from the email (expires in 5 minutes).",
+      "recovery": "Enter one of the recovery codes you saved. Each code works once."
+    },
+    "totp": {
+      "start": "Set up authenticator app",
+      "scan": "Scan the QR code with your authenticator app, then enter the 6-digit code to confirm.",
+      "qrAlt": "TOTP setup QR code",
+      "manual": "Can't scan? Enter the key manually",
+      "confirm": "Enable"
+    },
+    "webauthn": {
+      "unsupported": "This browser does not support passkeys.",
+      "cancelled": "The passkey prompt was cancelled or timed out.",
+      "name": "Nickname",
+      "add": "Register passkey",
+      "use": "Use passkey",
+      "added": "Added",
+      "lastUsed": "last used"
+    },
+    "email": {
+      "hint": "A 6-digit code is sent to your sign-in email. Weaker than an authenticator app or passkey.",
+      "send": "Send code",
+      "confirm": "Enable",
+      "resend": "Resend",
+      "sent": "A code was sent to your email."
+    },
+    "recovery": {
+      "title": "Recovery codes",
+      "label": "Recovery code",
+      "once": "Store these codes somewhere safe. They are shown only once and let you sign in if you lose your authenticator.",
+      "copy": "Copy",
+      "download": "Download .txt",
+      "saved": "I have saved these codes",
+      "continue": "Continue",
+      "remaining": "{{count}} left",
+      "regenerate": "Generate new codes",
+      "confirmRegenerate": "Generate new codes? The old ones will stop working."
+    },
+    "setup": {
+      "title": "Set up two-factor authentication",
+      "why": "Two-factor authentication is required for your account. Set up a method to continue."
+    }
+  },
+  "forgot": {
+    "title": "Forgot password",
+    "body": "Enter your sign-in email. If the account exists we will send a reset link (expires in 30 minutes).",
+    "submit": "Send link",
+    "sent": "If this email has an account, a reset link has been sent. Check your inbox."
+  },
+  "reset": {
+    "title": "Reset password",
+    "submit": "Set new password",
+    "done": "Password reset. All previous sessions have been signed out."
+  },
+  "emailChange": {
+    "title": "Change sign-in email",
+    "current": "Current email: {{email}}",
+    "new": "New email",
+    "submit": "Send request",
+    "sent": "A confirmation link was sent to {{email}}. Your current address also received a notice with an emergency lock link.",
+    "confirmTitle": "Confirm new email",
+    "confirmBody": "Click below to confirm the sign-in email change. All sessions will be signed out.",
+    "confirmButton": "Confirm email change",
+    "confirmed": "Your sign-in email is now {{email}}."
+  },
+  "lock": {
+    "title": "Emergency account lock",
+    "body": "If you did NOT request an email change for {{email}}, lock the account now. Every session is signed out, the old email is restored and administrators are notified.",
+    "submit": "Lock account now",
+    "done": "The account is locked. Contact an administrator to re-enable it."
+  },
+  "security": {
+    "title": "Account & security",
+    "short": "Account",
+    "profile": "Profile",
+    "emailLanguage": "Email language",
+    "password": "Password",
+    "currentPassword": "Current password",
+    "changePassword": "Change password",
+    "passwordHint": "Changing your password signs out every other session.",
+    "passwordChanged": "Password changed."
+  },
+  "sessions": {
+    "title": "Sessions",
+    "lastSeen": "active",
+    "current": "This session",
+    "revoke": "Sign out",
+    "revokeOthers": "Sign out all other sessions"
   }
 }

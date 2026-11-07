@@ -88,8 +88,12 @@ export type User = {
   locale: string;
   created_at: string;
   last_login_at: string | null;
+  mfa_enabled: boolean;
+  mfa_methods: MfaMethod[];
   locked?: boolean;
 };
+
+export type MfaMethod = "totp" | "webauthn" | "email";
 
 export type Me = {
   user: User;
@@ -97,3 +101,37 @@ export type Me = {
 };
 
 export type Page<T> = { items: T[]; total: number; page: number; page_size: number };
+
+export type LoginResult = {
+  status: "ok" | "mfa_required" | "mfa_setup_required";
+  me: Me | null;
+  methods: string[];
+};
+
+export type Passkey = {
+  id: string;
+  name: string;
+  created_at: string;
+  last_used_at: string | null;
+  backed_up: boolean;
+};
+
+export type MfaStatus = {
+  methods: MfaMethod[];
+  usable_methods: MfaMethod[];
+  enforced: boolean;
+  setup_methods: MfaMethod[];
+  passkeys: Passkey[];
+  recovery_codes_remaining: number;
+};
+
+export type EnrollResult = { recovery_codes: string[] | null; me: Me | null };
+
+export type SessionRow = {
+  id: string;
+  created_at: string;
+  last_seen_at: string;
+  ip: string;
+  user_agent: string;
+  current: boolean;
+};

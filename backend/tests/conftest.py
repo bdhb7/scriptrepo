@@ -10,15 +10,20 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, create_engine, select, text
+from sqlalchemy import Engine, create_engine, select, text, update
 
 from app.config import get_settings
 from app.db import new_session
 from app.models import Base, EmailOutbox, User
+from app.models.base import utcnow
+from app.security import totp
+from app.security.crypto import encrypt
 from app.security.passwords import set_password
 
 PASSWORD = "correct horse battery staple"
 CLIENT_IP = "203.0.113.10"
+# email -> TOTP secret, for users created with totp=True
+TOTP_SECRETS: dict[str, str] = {}
 
 if os.environ.get("ENV") != "test":
     raise RuntimeError("Refusing to run tests: ENV must be 'test' (tests wipe the database)")
@@ -98,6 +103,14 @@ class Api:
     def login(self, email: str, password: str = PASSWORD):
         return self.post("/api/auth/login", json={"email": email, "password": password})
 
+    def login_full(self, email: str, password: str = PASSWORD):
+        """Password + TOTP (if the user has one). Returns the final response."""
+        r = self.login(email, password)
+        if r.status_code == 200 and r.json()["status"] == "mfa_required":
+            r = self.post("/api/auth/login/verify",
+                          json={"method": "totp", "code": totp_code(email)})
+        return r
+
     @property
     def session_token(self) -> str | None:
         return self.client.cookies.get(get_settings().session_cookie_name)
@@ -138,7 +151,11 @@ def create_user(
     status: str = "active",
     password: str | None = PASSWORD,
     name: str | None = None,
+    with_totp: bool | None = None,
 ) -> User:
+    """Admins get TOTP by default (they cannot sign in fully without a strong factor)."""
+    if with_totp is None:
+        with_totp = role == "admin" and status == "active" and password is not None
     with new_session() as db:
         user = User(email=email, display_name=name or email.split("@")[0], role=role,
                     status=status, mfa_required=role == "admin")
@@ -146,14 +163,36 @@ def create_user(
         db.flush()
         if password:
             set_password(db, user, password)
+        if with_totp:
+            secret = totp.new_secret()
+            user.totp_secret_enc = encrypt(secret.encode(), aad=user.id.bytes)
+            user.totp_enabled_at = utcnow()
+            TOTP_SECRETS[email] = secret
         db.commit()
         return user
+
+
+def totp_code(email: str) -> str:
+    """A currently valid, not yet used TOTP code. Each call consumes a time step; if the
+    ±1 window is exhausted the stored last step is rewound (test-only shortcut)."""
+    secret = TOTP_SECRETS[email]
+    now = totp.current_step()
+    with new_session() as db:
+        last = db.scalar(select(User.totp_last_step).where(User.email == email))
+        if last is not None and last >= now + totp.DRIFT_STEPS:
+            db.execute(update(User).where(User.email == email)
+                       .values(totp_last_step=now - totp.DRIFT_STEPS - 1))
+            db.commit()
+            last = None
+    step = max(now - totp.DRIFT_STEPS, (last or 0) + 1)
+    return totp.code_at(secret, step)
 
 
 @pytest.fixture
 def admin_api(api: Api) -> Api:
     create_user("admin@example.com", role="admin")
-    assert api.login("admin@example.com").status_code == 200
+    r = api.login_full("admin@example.com")
+    assert r.status_code == 200 and r.json()["status"] == "ok", r.text
     return api
 
 

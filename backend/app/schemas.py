@@ -1,13 +1,14 @@
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.security.emails import Email
 
 Role = Literal["admin", "user"]
 Locale = Literal["vi", "en"]
+MfaMethod = Literal["totp", "webauthn", "email"]
 
 
 class Strict(BaseModel):
@@ -43,6 +44,8 @@ class UserOut(BaseModel):
     locale: str
     created_at: datetime
     last_login_at: datetime | None
+    mfa_enabled: bool = False
+    mfa_methods: list[MfaMethod] = []
 
 
 class AdminUserOut(UserOut):
@@ -57,6 +60,105 @@ class SessionInfo(BaseModel):
 class MeOut(BaseModel):
     user: UserOut
     session: SessionInfo
+
+
+class LoginOut(BaseModel):
+    # ok: signed in. mfa_required: send a second factor. mfa_setup_required: enrol one first.
+    status: Literal["ok", "mfa_required", "mfa_setup_required"]
+    me: MeOut | None = None
+    methods: list[str] = []
+
+
+class CodeIn(Strict):
+    code: str = Field(min_length=4, max_length=32)
+
+
+class MfaVerifyIn(CodeIn):
+    method: Literal["totp", "email", "recovery"]
+
+
+class WebAuthnIn(Strict):
+    credential: dict[str, Any]
+
+
+class PasskeyRegisterIn(WebAuthnIn):
+    name: str = Field(default="Passkey", min_length=1, max_length=64)
+
+
+class ReauthIn(Strict):
+    password: str | None = Field(default=None, min_length=1, max_length=1024)
+    code: str | None = Field(default=None, min_length=4, max_length=32)
+
+    @model_validator(mode="after")
+    def _exactly_one(self) -> Self:
+        if (self.password is None) == (self.code is None):
+            raise ValueError("provide exactly one of password or code")
+        return self
+
+
+class TotpSetupOut(BaseModel):
+    secret: str
+    uri: str
+    qr_svg: str
+
+
+class EnrollOut(BaseModel):
+    # Shown once, only when the first factor is enrolled.
+    recovery_codes: list[str] | None = None
+    # Set when enrolment completed a mandatory-setup login.
+    me: MeOut | None = None
+
+
+class RecoveryCodesOut(BaseModel):
+    recovery_codes: list[str]
+
+
+class PasskeyOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    created_at: datetime
+    last_used_at: datetime | None
+    backed_up: bool
+
+
+class MfaStatusOut(BaseModel):
+    methods: list[MfaMethod]
+    usable_methods: list[MfaMethod]
+    enforced: bool
+    setup_methods: list[MfaMethod]
+    passkeys: list[PasskeyOut]
+    recovery_codes_remaining: int
+
+
+class ForgotPasswordIn(Strict):
+    email: Email
+
+
+class ResetPasswordIn(TokenIn):
+    password: str = Field(min_length=1, max_length=1024)
+
+
+class ChangePasswordIn(Strict):
+    current_password: str = Field(min_length=1, max_length=1024)
+    new_password: str = Field(min_length=1, max_length=1024)
+
+
+class EmailChangeIn(Strict):
+    new_email: Email
+
+
+class ProfileIn(Strict):
+    display_name: str | None = Field(default=None, min_length=1, max_length=100)
+    locale: Locale | None = None
+
+
+class SessionOut(BaseModel):
+    id: uuid.UUID
+    created_at: datetime
+    last_seen_at: datetime
+    ip: str
+    user_agent: str
+    current: bool
 
 
 class UserCreateIn(Strict):

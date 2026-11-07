@@ -3,12 +3,12 @@
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.email.sender import enqueue
-from app.models import User, UserToken
+from app.models import User, UserToken, WebAuthnCredential
 from app.models.base import utcnow
 from app.security.sessions import revoke_user_sessions
 from app.security.tokens import hash_token, new_token
@@ -33,6 +33,39 @@ def ensure_not_last_admin(db: Session, user: User) -> None:
     """Raise if removing admin rights from `user` would leave no active admin."""
     if user.is_admin and user.status == "active" and active_admin_count(db, excluding=user.id) == 0:
         raise InvariantError("last_admin")
+
+
+def _has_strong_mfa():
+    return or_(
+        User.totp_enabled_at.is_not(None),
+        exists().where(WebAuthnCredential.user_id == User.id),
+    )
+
+
+def strong_mfa_admin_count(db: Session, *, excluding: uuid.UUID | None = None) -> int:
+    stmt = select(func.count()).select_from(User).where(
+        User.role == "admin", User.status == "active", _has_strong_mfa()
+    )
+    if excluding is not None:
+        stmt = stmt.where(User.id != excluding)
+    return db.scalar(stmt) or 0
+
+
+def ensure_not_last_mfa_admin(db: Session, user: User) -> None:
+    """Raise if `user` is the only active admin protected by TOTP/passkey and the change
+    would take that protection (or the admin) away."""
+    if (
+        user.is_admin
+        and user.status == "active"
+        and any(m in ("totp", "webauthn") for m in user.mfa_methods)
+        and strong_mfa_admin_count(db, excluding=user.id) == 0
+    ):
+        raise InvariantError("last_mfa_admin")
+
+
+def ensure_admin_removable(db: Session, user: User) -> None:
+    ensure_not_last_admin(db, user)
+    ensure_not_last_mfa_admin(db, user)
 
 
 def invalidate_tokens(db: Session, user_id: uuid.UUID, purpose: str) -> None:
@@ -105,7 +138,7 @@ def create_invited_user(
 
 
 def disable_user(db: Session, user: User) -> None:
-    ensure_not_last_admin(db, user)
+    ensure_admin_removable(db, user)
     user.status = "disabled"
     revoke_user_sessions(db, user.id, "user_disabled")
     # API tokens are revoked here too once they exist (phase d).
@@ -115,7 +148,7 @@ def change_role(db: Session, user: User, role: str) -> None:
     if user.role == role:
         return
     if role != "admin":
-        ensure_not_last_admin(db, user)
+        ensure_admin_removable(db, user)
     user.role = role
     if role == "admin":
         user.mfa_required = True

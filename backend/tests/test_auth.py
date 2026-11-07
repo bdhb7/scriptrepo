@@ -20,7 +20,8 @@ def test_login_sets_hardened_cookie(api):
     create_user()
     r = api.login("alice@example.com")
     assert r.status_code == 200
-    assert r.json()["user"]["email"] == "alice@example.com"
+    assert r.json()["status"] == "ok"
+    assert r.json()["me"]["user"]["email"] == "alice@example.com"
     cookie = _session_cookie_header(r).lower()
     assert "httponly" in cookie
     assert "secure" in cookie
@@ -187,7 +188,7 @@ def test_reauth_grants_sudo(admin_api):
 
 def test_fresh_login_grants_ten_minute_sudo(admin_api):
     with new_session() as db:
-        sess = db.scalar(select(UserSession))
+        sess = db.scalar(select(UserSession).where(UserSession.state == "active"))
     assert timedelta(minutes=9) < sess.sudo_until - sess.created_at <= timedelta(minutes=10)
 
 

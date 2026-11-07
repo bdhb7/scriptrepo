@@ -141,6 +141,17 @@ export function AdminUsersPage() {
                         {t("users.locked")}
                       </Badge>
                     )}
+                    {u.mfa_enabled ? (
+                      <Badge color="bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200">
+                        2FA
+                      </Badge>
+                    ) : (
+                      u.mfa_required && (
+                        <Badge color="bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">
+                          {t("users.mfaPending")}
+                        </Badge>
+                      )
+                    )}
                   </td>
                   <td className="hidden px-3 py-2 md:table-cell">{fmt(u.last_login_at)}</td>
                   <td className="px-3 py-2">
@@ -157,6 +168,16 @@ export function AdminUsersPage() {
                       )}
                       {!self && (
                         <>
+                          {u.mfa_enabled && (
+                            <Button
+                              variant="ghost"
+                              onClick={() =>
+                                confirm(t("users.confirmResetMfa", { email: u.email })) && act(u, "reset-mfa")
+                              }
+                            >
+                              {t("users.resetMfa")}
+                            </Button>
+                          )}
                           <Button
                             variant="ghost"
                             onClick={() =>

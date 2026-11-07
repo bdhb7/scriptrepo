@@ -14,5 +14,7 @@ export function useMe() {
       }
     },
     staleTime: 60_000,
+    // 403 mfa_setup_required is surfaced as an error so RequireAuth can redirect.
+    retry: (count, err) => !(err instanceof ApiError) && count < 1,
   });
 }

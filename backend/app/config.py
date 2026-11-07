@@ -35,6 +35,24 @@ class Settings(BaseSettings):
 
     invite_ttl_hours: int = 48
     reset_ttl_minutes: int = 30
+    email_change_ttl_hours: int = 24
+    emergency_lock_ttl_days: int = 7
+
+    # Time allowed between the password step and the second factor.
+    mfa_pending_minutes: int = Field(default=5, ge=1)
+    # Time allowed to enrol a second factor when it is mandatory.
+    mfa_setup_minutes: int = Field(default=15, ge=1)
+    mfa_max_attempts: int = 5
+    email_otp_ttl_minutes: int = 5
+    email_otp_max_attempts: int = 5
+    recovery_code_count: int = 10
+    # WebAuthn relying party ID; defaults to the PUBLIC_BASE_URL host.
+    webauthn_rp_id: str = ""
+
+    # Check new passwords against Have I Been Pwned (k-anonymity range API).
+    # Needs outbound HTTPS to api.pwnedpasswords.com; fails open if unreachable.
+    hibp_enabled: bool = False
+    hibp_timeout_seconds: float = 3.0
 
     password_min_length: int = Field(default=12, ge=12)
     password_max_length: int = 128
@@ -70,6 +88,10 @@ class Settings(BaseSettings):
     def public_origin(self) -> str:
         parts = urlsplit(self.public_base_url)
         return f"{parts.scheme}://{parts.netloc}"
+
+    @cached_property
+    def rp_id(self) -> str:
+        return self.webauthn_rp_id or (urlsplit(self.public_base_url).hostname or "")
 
     @cached_property
     def admin_networks(self) -> list[Network]:
