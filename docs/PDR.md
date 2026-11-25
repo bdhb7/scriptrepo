@@ -1,0 +1,173 @@
+# ScriptRepo — Product Design & Requirements (PDR)
+
+> Trạng thái: bản nháp · Cập nhật: 2026-11-25 · Nhánh: `main` (sau commit `5dcac46`)
+
+## 1. Tổng quan
+
+**ScriptRepo** là kho lưu trữ script **tự host** dành cho đội IT/sysadmin: nơi tập trung,
+quản lý phiên bản và phân phối các script vận hành (bash, PowerShell, Python…) với mức bảo mật
+cao, có thể tải trực tiếp (`curl … | sh`) qua một raw endpoint tách biệt.
+
+### 1.1 Mục tiêu
+- Một nguồn sự thật duy nhất cho script nội bộ thay vì rải rác trên wiki, máy cá nhân, chat.
+- Bảo mật mặc định: xác thực mạnh (2FA bắt buộc cho admin), phân quyền tối thiểu ở tầng DB,
+  audit log không thể sửa.
+- Triển khai đơn giản bằng Docker, phù hợp mạng nội bộ / on-prem.
+
+### 1.2 Người dùng
+| Vai trò | Mô tả |
+|---|---|
+| `admin` | Quản lý người dùng, cấu hình hệ thống, xem/xuất audit log. Bắt buộc 2FA mạnh (TOTP/passkey). |
+| `user` | Tạo và dùng script (từ giai đoạn c). |
+| Máy/CI (gián tiếp) | Tải script qua raw endpoint bằng API token (giai đoạn d). |
+
+### 1.3 Kiến trúc
+- **Backend:** Python, FastAPI, SQLAlchemy 2, Alembic, PostgreSQL 16 (psycopg 3).
+- **Worker:** tiến trình riêng gửi email từ bảng outbox.
+- **Frontend:** React + TypeScript (Vite, pnpm), i18n vi/en, dark mode.
+- **Hạ tầng:** Docker Compose; Mailpit cho môi trường dev.
+- **Hai origin:** `PUBLIC_BASE_URL` (SPA + API) và `RAW_BASE_URL` (phục vụ nội dung script thô,
+  tách origin để cô lập cookie/phiên).
+- **Role DB tối thiểu quyền** (không role nào là superuser):
+  - `sr_migrator`: chủ schema, chỉ chạy migration.
+  - `sr_app`: chỉ DML; `audit_log` chỉ INSERT/SELECT.
+  - `sr_raw`: chỉ đọc + bộ đếm, dùng cho raw endpoint.
+
+## 2. Lộ trình theo giai đoạn
+
+| Giai đoạn | Nội dung | Trạng thái |
+|---|---|---|
+| (a) | Lõi xác thực, quản lý người dùng, audit log | ✅ Hoàn thành (`aa5fa08`) |
+| (b) | 2FA, đặt lại mật khẩu, đổi email, cảnh báo bảo mật | ✅ Hoàn thành (`5dcac46`) |
+| (c) | Quản lý script (ownership, CRUD…) | ⏳ Đã lên lịch |
+| (d) | Raw endpoint, API token, bộ đếm lượt tải | ⏳ Đã lên lịch |
+| (e) | *Chưa có mô tả trong repo, cần bổ sung* | ❓ Chưa xác định |
+| (f) | Production: `docker-compose.yml`, tài liệu cài đặt, SMTP, HTTPS, nâng cấp, backup | ⏳ Đã lên lịch |
+
+Nội dung (c), (d), (f) lấy từ các ghi chú trong code và README:
+- `backend/app/api/admin.py:261`: chuyển quyền sở hữu script khi xóa user (c).
+- `backend/app/services/users.py:144`: thu hồi API token khi vô hiệu hóa user (d).
+- `README.md`, `deploy/postgres/init/01-roles.sh`: role `sr_raw` và bộ đếm (d).
+- `docker-compose.dev.yml`, `README.md`: compose production và tài liệu vận hành (f).
+
+## 3. Đã hoàn thành
+
+### 3.1 Giai đoạn (a): Lõi xác thực, quản trị người dùng, audit log
+- **Phiên đăng nhập phía server:** cookie `__Host-`; có timeout khi không hoạt động (30 phút) và
+  timeout tuyệt đối (12 giờ); đổi session ID khi đăng nhập.
+- **CSRF:** double-submit có ký, gắn với phiên, kèm kiểm tra `Origin`.
+- **Mật khẩu:** Argon2id, tối thiểu 12 ký tự, không được trùng 5 mật khẩu gần nhất.
+- **Chống brute-force:** giới hạn số lần đăng nhập theo IP, khóa tài khoản theo email.
+- **Sudo mode:** mọi thao tác admin phải xác thực lại (hiệu lực 10 phút).
+- **Mời người dùng:** token dùng 1 lần, hạn 48 giờ, đặt trong URL fragment.
+- **Admin:** mời, vô hiệu/kích hoạt, đổi role, mở khóa, xóa user; luôn giữ ít nhất 1 admin;
+  giới hạn IP truy cập trang admin (`ADMIN_ALLOWED_CIDRS`), xử lý XFF từ proxy tin cậy.
+- **Audit log:** chỉ ghi thêm, mỗi bản ghi chứa hash của bản ghi trước (grant + trigger);
+  xuất CSV; CLI `verify-audit` để kiểm tra chuỗi hash.
+- **Log:** định dạng JSON, che dữ liệu nhạy cảm, không ghi query string.
+- **Email:** bảng outbox + worker gửi.
+- **CLI:** `create-admin`, `verify-audit`.
+- **SPA:** trang đăng nhập, nhận lời mời, quản lý user, hộp thoại xác thực lại.
+
+### 3.2 Giai đoạn (b): 2FA và quản lý tài khoản
+- **TOTP:** theo RFC 6238, cho lệch ±1 bước, chặn dùng lại mã. Secret mã hóa AES-256-GCM bằng
+  khóa dẫn xuất từ `SECRET_KEY` và gắn với user id.
+- **WebAuthn/passkey:** dùng py_webauthn, phát hiện khóa bị sao chép qua sign count.
+- **Email OTP:** 6 số, hạn 5 phút, tối đa 5 lần thử; admin không được dùng cách này.
+- **Mã khôi phục:** 10 mã dùng 1 lần, lưu dạng hash HMAC.
+- **Đăng nhập 2 bước:** phiên tạm `pending_mfa` / `mfa_setup`, cấp session ID mới sau bước 2.
+- **2FA bắt buộc:** cho admin, theo từng user, hoặc toàn hệ thống (`enforce_mfa_all`). Luôn còn
+  ít nhất 1 admin đang hoạt động có TOTP hoặc passkey.
+- **Quên mật khẩu:** link hạn 30 phút; phản hồi giống nhau dù email có tồn tại hay không; đặt lại
+  xong thì thu hồi mọi phiên. Có tùy chọn kiểm tra mật khẩu với HIBP (bỏ qua nếu không kết nối được).
+- **Đổi email:** cần xác nhận ở địa chỉ mới; gửi link khóa khẩn cấp về địa chỉ cũ.
+- **Cảnh báo qua email:** đăng nhập từ thiết bị/IP mới, đổi mật khẩu, gỡ 2FA, dùng mã khôi phục.
+  Admin nhận cảnh báo khi có admin mới, gỡ 2FA, tài khoản bị khóa, khóa khẩn cấp.
+- **Phiên:** xem danh sách và thu hồi phiên; admin có thể reset 2FA của user.
+- **SPA:** bước 2FA khi đăng nhập, trang cài 2FA bắt buộc, trang bảo mật, các trang
+  reset/xác nhận/khóa, xác thực lại bằng TOTP/passkey.
+
+### 3.3 Chất lượng
+- **Test backend:** khoảng 144 test pytest chạy trên PostgreSQL thật, dùng role ít quyền giống
+  production (auth, mfa, webauthn, audit, invite, reset…).
+- **Test frontend:** Vitest cho `errors` và `webauthn`.
+- **Migration:** `0001_auth_core`, `0002_mfa`.
+
+## 4. Yêu cầu cho các giai đoạn đã lên lịch
+
+### 4.1 Giai đoạn (c): Quản lý script
+**Yêu cầu chức năng (đề xuất):**
+- CRUD script: tên, slug, mô tả, ngôn ngữ/shell, tag, nội dung.
+- **Phiên bản bất biến:** mỗi lần sửa tạo version mới; xem diff giữa các version; khôi phục version cũ.
+- **Sở hữu và chia sẻ:** mỗi script có owner. Khi xóa user, admin bắt buộc phải chuyển script
+  cho người khác (đã có chỗ chờ sẵn trong `admin.py`). Phạm vi hiển thị: riêng tư / nội bộ.
+- **Tìm kiếm:** full-text và fuzzy theo tên, tag, nội dung (extension `pg_trgm` đã được bật).
+- **Hiển thị:** tô màu cú pháp; hiển thị checksum SHA-256 của từng version.
+- **Audit:** ghi lại mọi thao tác tạo, sửa, xóa, đổi owner.
+
+**Yêu cầu phi chức năng:** giới hạn kích thước script; chỉ nhận text UTF-8; không bao giờ chạy
+script trên server.
+
+### 4.2 Giai đoạn (d): Raw endpoint và API token
+- Phục vụ nội dung thô tại `RAW_BASE_URL`, tách origin, kết nối DB bằng role `sr_raw` (chỉ đọc +
+  bộ đếm).
+- URL ổn định theo version (`/s/<slug>/v/<n>`) và theo `latest`.
+- **API token** cá nhân: có scope, hạn dùng, chỉ lưu hash; thu hồi khi vô hiệu hóa user (đã có
+  chỗ chờ sẵn trong `users.py`).
+- Bộ đếm lượt tải theo script/version; có thể kèm rate limit riêng cho raw.
+- Header an toàn: `Content-Type: text/plain`, `X-Content-Type-Options: nosniff`,
+  `Content-Disposition`, CSP chặn mọi thứ.
+
+### 4.3 Giai đoạn (e): Chưa xác định
+Repo chưa có mô tả. Mục 5 có vài gợi ý để chọn.
+
+### 4.4 Giai đoạn (f): Production
+- Thêm `docker-compose.yml` production: image backend multi-stage, frontend build tĩnh,
+  reverse proxy.
+- Viết tài liệu cài đặt, cấu hình SMTP, HTTPS (TLS, HSTS), quy trình nâng cấp (migration).
+- Hướng dẫn backup/restore DB, kèm cách kiểm tra audit chain sau khi khôi phục.
+
+## 5. Gợi ý hướng phát triển
+
+### 5.1 Ứng viên cho giai đoạn (e)
+1. **Ký số và xác minh script:** ký bằng minisign/Sigstore hoặc SSH key; tạo sẵn đoạn lệnh
+   `curl | verify | sh` để người dùng tin được nội dung tải về.
+2. **Quy trình review/phê duyệt:** version mới phải được reviewer duyệt trước khi trở thành
+   `latest`; có thể yêu cầu 2 người duyệt cho script nhạy cảm.
+3. **Nhóm/team và RBAC chi tiết:** quyền đọc/ghi/duyệt theo nhóm, thay cho mô hình chỉ có
+   admin/user.
+4. **SSO:** OIDC/SAML (Keycloak, Entra ID, Google Workspace) và đồng bộ nhóm; LDAP cho môi trường
+   on-prem.
+
+### 5.2 Bảo mật nội dung
+- Quét secret trong script (mẫu kiểu gitleaks) khi lưu; cảnh báo hoặc chặn.
+- Lint tĩnh: ShellCheck, PSScriptAnalyzer, ruff; hiển thị kết quả cạnh từng version.
+- Gắn nhãn mức rủi ro (cần root, có thao tác xóa, gọi mạng…).
+
+### 5.3 Trải nghiệm người dùng
+- Template/biến tham số cho script, form điền tham số trên giao diện.
+- Ghi chú dạng Markdown, ví dụ sử dụng, link liên quan.
+- Đánh dấu yêu thích, bộ sưu tập, script "đã ghim" cho team.
+- Trình soạn thảo có tô màu cú pháp (CodeMirror/Monaco).
+
+### 5.4 Tích hợp
+- CLI client (`sr get`, `sr push`, `sr search`) dùng API token.
+- Webhook hoặc thông báo Slack/Teams khi script được cập nhật/duyệt.
+- Đồng bộ hai chiều với Git repo (import/export, mirror).
+- Thống kê sử dụng: script hay dùng, script lâu không ai tải (gợi ý dọn dẹp).
+
+### 5.5 Vận hành
+- Endpoint metrics Prometheus và health/readiness.
+- Xuất audit log ra SIEM (syslog/webhook).
+- Chính sách lưu trữ: giữ audit log bao lâu, dọn outbox/rate limit cũ.
+- Tự động hóa backup kèm kiểm tra khôi phục định kỳ.
+
+## 6. Rủi ro và câu hỏi mở
+- **Giai đoạn (e)** chưa có định nghĩa. Cần chốt phạm vi trước khi bắt đầu (c) để thiết kế dữ liệu
+  không phải làm lại (ví dụ nhóm/RBAC ảnh hưởng trực tiếp tới model script).
+- **Raw endpoint và thực thi qua pipe:** `curl | sh` có rủi ro chuỗi cung ứng. Nên ưu tiên ký số
+  hoặc checksum.
+- **`SECRET_KEY`:** khóa này dẫn xuất ra khóa mã hóa TOTP, nên đổi khóa sẽ làm hỏng TOTP đã
+  đăng ký. Cần có quy trình xoay khóa (key rotation) trước khi lên production.
+- **HIBP:** mặc định tắt và bỏ qua nếu không kết nối được. Cần ghi rõ trong tài liệu (f) cho môi
+  trường không có internet.
