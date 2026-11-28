@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api, type Page, type User } from "../api/client";
+import { api, ApiError, type Page, type User, type UserBrief } from "../api/client";
 import { Alert, Badge, Button, Field } from "../components/ui";
 import { useMe } from "../hooks/useMe";
 import { errorMessage } from "../lib/errors";
@@ -39,6 +39,21 @@ export function AdminUsersPage() {
 
   const act = (user: User, action: string) =>
     run.mutate(() => api(`/api/admin/users/${user.id}/${action}`, { method: "POST" }));
+
+  // A user who still owns scripts can only be deleted after naming a recipient.
+  const deleteUser = async (user: User) => {
+    try {
+      await api(`/api/admin/users/${user.id}`, { method: "DELETE" });
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.code !== "scripts_need_transfer") throw err;
+      const email = prompt(t("users.transferPrompt", { count: Number(err.detail.count), email: user.email }));
+      if (!email) return;
+      const matches = await api<UserBrief[]>(`/api/users?${new URLSearchParams({ q: email.trim() })}`);
+      const target = matches.find((m) => m.email === email.trim().toLowerCase());
+      if (!target) throw new ApiError(404, "invalid_transfer_target");
+      await api(`/api/admin/users/${user.id}?transfer_to=${target.id}`, { method: "DELETE" });
+    }
+  };
 
   const invite = (e: FormEvent) => {
     e.preventDefault();
@@ -201,7 +216,7 @@ export function AdminUsersPage() {
                             variant="danger"
                             onClick={() =>
                               confirm(t("users.confirmDelete", { email: u.email })) &&
-                              run.mutate(() => api(`/api/admin/users/${u.id}`, { method: "DELETE" }))
+                              run.mutate(() => deleteUser(u))
                             }
                           >
                             {t("users.delete")}

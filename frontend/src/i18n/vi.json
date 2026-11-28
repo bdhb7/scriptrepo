@@ -58,7 +58,8 @@
     "never": "Chưa",
     "mfaPending": "Chưa có 2FA",
     "resetMfa": "Reset 2FA",
-    "confirmResetMfa": "Gỡ toàn bộ 2FA của {{email}}? Người dùng sẽ phải thiết lập lại."
+    "confirmResetMfa": "Gỡ toàn bộ 2FA của {{email}}? Người dùng sẽ phải thiết lập lại.",
+    "transferPrompt": "{{email}} còn {{count}} script. Nhập email người nhận các script này:"
   },
   "role": {
     "admin": "Admin",
@@ -69,14 +70,12 @@
     "active": "Hoạt động",
     "disabled": "Đã khóa"
   },
-  "home": {
-    "placeholder": "Danh sách script sẽ có ở giai đoạn (c)."
-  },
   "common": {
     "loading": "Đang tải…",
     "save": "Lưu",
     "cancel": "Hủy",
-    "saved": "Đã lưu."
+    "saved": "Đã lưu.",
+    "close": "Đóng"
   },
   "errors": {
     "invalid_credentials": "Email hoặc mật khẩu không đúng.",
@@ -117,7 +116,19 @@
     "cannot_reset_own_mfa": "Không thể tự reset 2FA của mình.",
     "not_found": "Không tìm thấy.",
     "sudo_required": "Cần xác nhận lại danh tính.",
-    "not_authenticated": "Bạn chưa đăng nhập."
+    "not_authenticated": "Bạn chưa đăng nhập.",
+    "slug_taken": "Slug đã được dùng (kể cả bởi script đã đổi tên hoặc đã xóa).",
+    "invalid_slug": "Slug chỉ gồm chữ thường, số và dấu gạch ngang.",
+    "version_conflict": "Script vừa được người khác sửa. Hãy tải lại trang để lấy bản mới nhất.",
+    "version_not_found": "Không tìm thấy phiên bản.",
+    "already_current": "Đây đã là phiên bản hiện tại.",
+    "content_too_large": "Script vượt quá 1 MB.",
+    "content_binary": "Nội dung chứa ký tự điều khiển/nhị phân.",
+    "content_empty": "Nội dung script đang trống.",
+    "bom_not_allowed": "BOM chỉ dùng cho PowerShell.",
+    "secrets_in_public_script": "Script công khai không được chứa secret.",
+    "invalid_transfer_target": "Người nhận phải là tài khoản đang hoạt động.",
+    "scripts_need_transfer": "User này còn {{count}} script. Hãy chọn người nhận trước khi xóa."
   },
   "mfa": {
     "title": "Xác thực 2 lớp",
@@ -224,5 +235,97 @@
     "current": "Phiên này",
     "revoke": "Đăng xuất",
     "revokeOthers": "Đăng xuất mọi phiên khác"
+  },
+  "visibility": {
+    "private": "Riêng tư",
+    "public": "Công khai"
+  },
+  "scripts": {
+    "title": "Script",
+    "new": "Tạo script",
+    "search": "Tìm theo tên, tag, mô tả, nội dung…",
+    "language": "Ngôn ngữ",
+    "allLanguages": "Mọi ngôn ngữ",
+    "tag": "Tag",
+    "allTags": "Mọi tag",
+    "sort": "Sắp xếp",
+    "sortRelevance": "Liên quan nhất",
+    "sortUpdated": "Mới cập nhật",
+    "sortName": "Tên A–Z",
+    "noResults": "Không tìm thấy script phù hợp.",
+    "empty": "Chưa có script nào. Hãy tạo script đầu tiên.",
+    "updated": "cập nhật"
+  },
+  "editor": {
+    "newTitle": "Tạo script",
+    "editTitle": "Sửa script",
+    "name": "Tên",
+    "slug": "Slug (dùng trong URL)",
+    "slugAuto": "Tự sinh từ tên",
+    "slugChangeHint": "Slug cũ vẫn trỏ về script này và không ai khác dùng lại được.",
+    "tags": "Tag (phân tách bằng dấu phẩy)",
+    "bom": "Thêm BOM UTF-8 (cho Windows PowerShell 5.1)",
+    "content": "Nội dung script",
+    "description": "Mô tả (Markdown)",
+    "message": "Ghi chú phiên bản",
+    "messageHint": "Thay đổi gì trong lần lưu này?",
+    "eol": {
+      "bash": "Lưu với xuống dòng LF, UTF-8.",
+      "sh": "Lưu với xuống dòng LF, UTF-8.",
+      "python": "Lưu với xuống dòng LF, UTF-8.",
+      "powershell": "Lưu với xuống dòng CRLF, UTF-8.",
+      "batch": "Lưu với xuống dòng CRLF, UTF-8.",
+      "other": "Giữ nguyên xuống dòng, UTF-8."
+    }
+  },
+  "script": {
+    "edit": "Sửa",
+    "confirmDelete": "Xóa script \"{{name}}\"? Slug sẽ không thể dùng lại.",
+    "saved": "Đã lưu phiên bản v{{version}}.",
+    "tab": {
+      "code": "Mã nguồn",
+      "history": "Lịch sử phiên bản"
+    },
+    "viewingOld": "Đang xem phiên bản cũ v{{version}}.",
+    "backToLatest": "Về bản mới nhất",
+    "download": "Tải file",
+    "copy": "Sao chép",
+    "copied": "Đã chép",
+    "deletedUser": "(user đã xóa)",
+    "latest": "mới nhất",
+    "view": "Xem",
+    "diffPrev": "So với bản trước",
+    "diffLatest": "So với bản mới nhất",
+    "rollback": "Khôi phục",
+    "confirmRollback": "Khôi phục nội dung của v{{version}}? Thao tác này tạo một phiên bản mới, lịch sử được giữ nguyên.",
+    "noDiff": "Không có khác biệt.",
+    "transfer": "Chuyển quyền sở hữu",
+    "transferTo": "Chuyển cho người này",
+    "confirmTransfer": "Chuyển \"{{name}}\" cho {{user}}? Bạn có thể mất quyền truy cập.",
+    "secrets": {
+      "title": "Phát hiện thông tin nhạy cảm có thể bị lộ",
+      "line": "Dòng {{line}}",
+      "hint": "Hãy chuyển secret sang biến môi trường hoặc kho bí mật. Script chứa secret sẽ không thể đặt công khai.",
+      "badge": "secret"
+    }
+  },
+  "secretRules": {
+    "private_key": "Private key",
+    "aws_access_key_id": "AWS access key",
+    "aws_secret_access_key": "AWS secret key",
+    "github_token": "GitHub token",
+    "gitlab_token": "GitLab token",
+    "slack_token": "Slack token",
+    "slack_webhook": "Slack webhook",
+    "teams_webhook": "Teams webhook",
+    "telegram_bot_token": "Telegram bot token",
+    "google_api_key": "Google API key",
+    "stripe_live_key": "Stripe live key",
+    "azure_storage_key": "Azure storage key",
+    "jwt": "JWT",
+    "scriptrepo_token": "ScriptRepo API token",
+    "url_credentials": "Mật khẩu trong URL",
+    "powershell_plaintext_securestring": "Mật khẩu dạng chữ trong ConvertTo-SecureString",
+    "hardcoded_password": "Mật khẩu/khóa ghi thẳng trong script"
   }
 }

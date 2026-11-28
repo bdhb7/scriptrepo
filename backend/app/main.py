@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
-from app.api import account, admin, auth, mfa
+from app.api import account, admin, auth, mfa, scripts, users
 from app.config import get_settings
 from app.db import get_engine
 from app.logging import AccessLogMiddleware, configure_logging
@@ -51,6 +51,8 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(account.router)
     app.include_router(mfa.router)
+    app.include_router(scripts.router)
+    app.include_router(users.router)
     app.include_router(admin.router)
 
     @app.exception_handler(RequestValidationError)

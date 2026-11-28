@@ -1,6 +1,6 @@
 # ScriptRepo — Product Design & Requirements (PDR)
 
-> Trạng thái: bản nháp · Cập nhật: 2026-11-25 · Nhánh: `main` (sau commit `5dcac46`)
+> Trạng thái: bản nháp · Cập nhật: 2026-11-28 · Nhánh: `main` (sau giai đoạn c)
 
 ## 1. Tổng quan
 
@@ -39,9 +39,9 @@ cao, có thể tải trực tiếp (`curl … | sh`) qua một raw endpoint tác
 |---|---|---|
 | (a) | Lõi xác thực, quản lý người dùng, audit log | ✅ Hoàn thành (`aa5fa08`) |
 | (b) | 2FA, đặt lại mật khẩu, đổi email, cảnh báo bảo mật | ✅ Hoàn thành (`5dcac46`) |
-| (c) | Quản lý script (ownership, CRUD…) | ⏳ Đã lên lịch |
-| (d) | Raw endpoint, API token, bộ đếm lượt tải | ⏳ Đã lên lịch |
-| (e) | *Chưa có mô tả trong repo, cần bổ sung* | ❓ Chưa xác định |
+| (c) | Quản lý script: CRUD, phiên bản bất biến, diff, rollback, tìm kiếm, quét secret | ✅ Hoàn thành |
+| (d) | Visibility/chia sẻ, share link, raw endpoint, one-liner, API token, bộ đếm, duyệt public | ⏳ Đã lên lịch |
+| (e) | Hoàn thiện UI + dark mode (theo spec gốc) | ⏳ Đã lên lịch |
 | (f) | Production: `docker-compose.yml`, tài liệu cài đặt, SMTP, HTTPS, nâng cấp, backup | ⏳ Đã lên lịch |
 
 Nội dung (c), (d), (f) lấy từ các ghi chú trong code và README:
@@ -87,16 +87,33 @@ Nội dung (c), (d), (f) lấy từ các ghi chú trong code và README:
 - **SPA:** bước 2FA khi đăng nhập, trang cài 2FA bắt buộc, trang bảo mật, các trang
   reset/xác nhận/khóa, xác thực lại bằng TOTP/passkey.
 
-### 3.3 Chất lượng
-- **Test backend:** khoảng 144 test pytest chạy trên PostgreSQL thật, dùng role ít quyền giống
+### 3.3 Giai đoạn (c): Quản lý script
+- **Dữ liệu:** `scripts` (owner `ON DELETE RESTRICT`, xóa mềm), `script_versions` bất biến
+  (trigger chặn UPDATE, kể cả role chủ schema), `script_slugs` lưu mọi slug từng dùng: slug cũ vẫn
+  trỏ về script và không bao giờ bị script khác chiếm (chống tráo one-liner đã dán).
+- **Nội dung:** bash/sh/python → LF, powershell/batch → CRLF, other giữ nguyên; UTF-8, BOM chỉ cho
+  PowerShell; SHA-256 tính trên đúng byte phục vụ; tối đa 1 MiB; từ chối ký tự nhị phân.
+- **Phiên bản:** sửa nội dung/ngôn ngữ/BOM tạo version mới, metadata thì không; `base_version` chống
+  ghi đè; diff unified; rollback = version mới; tải file đúng đuôi kèm `X-Script-SHA256`.
+- **Tìm kiếm:** full-text (`simple`, bỏ dấu tiếng Việt phía app) trên tên/slug/tag/mô tả/nội dung +
+  trigram cho gõ sai; lọc ngôn ngữ, tag, owner, visibility; sắp xếp liên quan/mới/tên.
+- **Quyền:** riêng tư (owner + admin); admin sửa script người khác cần sudo; xóa và chuyển owner
+  luôn cần sudo; xóa user còn script phải chỉ định người nhận.
+- **Quét secret:** 17 rule kiểu gitleaks, chỉ lưu tên rule + số dòng; cảnh báo khi riêng tư, chặn
+  khi public (đã có sẵn cho giai đoạn d).
+- **SPA:** danh sách + tìm kiếm/lọc (trạng thái trong URL), chi tiết (SHA-256, CodeMirror chỉ đọc có
+  số dòng, Markdown an toàn), editor CodeMirror 6, lịch sử/diff/rollback, chuyển owner.
+
+### 3.4 Chất lượng
+- **Test backend:** 212 test pytest chạy trên PostgreSQL thật, dùng role ít quyền giống
   production (auth, mfa, webauthn, audit, invite, reset…).
-- **Test frontend:** Vitest cho `errors` và `webauthn`.
-- **Migration:** `0001_auth_core`, `0002_mfa`.
+- **Test frontend:** Vitest cho `errors`, `webauthn`, `scripts`.
+- **Migration:** `0001_auth_core`, `0002_mfa`, `0003_scripts`.
 
 ## 4. Yêu cầu cho các giai đoạn đã lên lịch
 
-### 4.1 Giai đoạn (c): Quản lý script
-**Yêu cầu chức năng (đề xuất):**
+### 4.1 Giai đoạn (c): Quản lý script (đã xong, xem 3.3)
+**Yêu cầu chức năng ban đầu:**
 - CRUD script: tên, slug, mô tả, ngôn ngữ/shell, tag, nội dung.
 - **Phiên bản bất biến:** mỗi lần sửa tạo version mới; xem diff giữa các version; khôi phục version cũ.
 - **Sở hữu và chia sẻ:** mỗi script có owner. Khi xóa user, admin bắt buộc phải chuyển script
@@ -118,8 +135,10 @@ script trên server.
 - Header an toàn: `Content-Type: text/plain`, `X-Content-Type-Options: nosniff`,
   `Content-Disposition`, CSP chặn mọi thứ.
 
-### 4.3 Giai đoạn (e): Chưa xác định
-Repo chưa có mô tả. Mục 5 có vài gợi ý để chọn.
+### 4.3 Giai đoạn (e): Hoàn thiện UI + dark mode
+Theo spec gốc: giao diện đơn giản, responsive; Light/Dark/System nhớ lựa chọn; bảng/thẻ có thanh
+tìm kiếm; badge ngôn ngữ/visibility; trang chi tiết với one-liner ở trên cùng; vi/en (mặc định vi).
+Các ý ở mục 5 là ứng viên cho sau (f).
 
 ### 4.4 Giai đoạn (f): Production
 - Thêm `docker-compose.yml` production: image backend multi-stage, frontend build tĩnh,
@@ -163,8 +182,8 @@ Repo chưa có mô tả. Mục 5 có vài gợi ý để chọn.
 - Tự động hóa backup kèm kiểm tra khôi phục định kỳ.
 
 ## 6. Rủi ro và câu hỏi mở
-- **Giai đoạn (e)** chưa có định nghĩa. Cần chốt phạm vi trước khi bắt đầu (c) để thiết kế dữ liệu
-  không phải làm lại (ví dụ nhóm/RBAC ảnh hưởng trực tiếp tới model script).
+- **Nhóm/RBAC** (mục 5.1) chưa nằm trong lộ trình; nếu cần, nên quyết trước giai đoạn (d) vì ảnh
+  hưởng tới model chia sẻ script.
 - **Raw endpoint và thực thi qua pipe:** `curl | sh` có rủi ro chuỗi cung ứng. Nên ưu tiên ký số
   hoặc checksum.
 - **`SECRET_KEY`:** khóa này dẫn xuất ra khóa mã hóa TOTP, nên đổi khóa sẽ làm hỏng TOTP đã

@@ -58,7 +58,8 @@
     "never": "Never",
     "mfaPending": "No 2FA yet",
     "resetMfa": "Reset 2FA",
-    "confirmResetMfa": "Remove all 2FA methods of {{email}}? They will have to set it up again."
+    "confirmResetMfa": "Remove all 2FA methods of {{email}}? They will have to set it up again.",
+    "transferPrompt": "{{email}} still owns {{count}} scripts. Enter the email of the user who should receive them:"
   },
   "role": {
     "admin": "Admin",
@@ -69,14 +70,12 @@
     "active": "Active",
     "disabled": "Disabled"
   },
-  "home": {
-    "placeholder": "The script list arrives in phase (c)."
-  },
   "common": {
     "loading": "Loading…",
     "save": "Save",
     "cancel": "Cancel",
-    "saved": "Saved."
+    "saved": "Saved.",
+    "close": "Close"
   },
   "errors": {
     "invalid_credentials": "Incorrect email or password.",
@@ -117,7 +116,19 @@
     "cannot_reset_own_mfa": "You cannot reset your own 2FA.",
     "not_found": "Not found.",
     "sudo_required": "Please confirm your identity.",
-    "not_authenticated": "You are not signed in."
+    "not_authenticated": "You are not signed in.",
+    "slug_taken": "This slug is taken (including by renamed or deleted scripts).",
+    "invalid_slug": "Slugs may contain lowercase letters, digits and hyphens.",
+    "version_conflict": "Someone else just changed this script. Reload to get the latest version.",
+    "version_not_found": "Version not found.",
+    "already_current": "This is already the current version.",
+    "content_too_large": "The script exceeds 1 MB.",
+    "content_binary": "The content contains control/binary characters.",
+    "content_empty": "The script is empty.",
+    "bom_not_allowed": "A BOM is only allowed for PowerShell.",
+    "secrets_in_public_script": "Public scripts cannot contain secrets.",
+    "invalid_transfer_target": "The recipient must be an active account.",
+    "scripts_need_transfer": "This user still owns {{count}} scripts. Pick a recipient before deleting."
   },
   "mfa": {
     "title": "Two-factor authentication",
@@ -224,5 +235,97 @@
     "current": "This session",
     "revoke": "Sign out",
     "revokeOthers": "Sign out all other sessions"
+  },
+  "visibility": {
+    "private": "Private",
+    "public": "Public"
+  },
+  "scripts": {
+    "title": "Scripts",
+    "new": "New script",
+    "search": "Search name, tags, description, content…",
+    "language": "Language",
+    "allLanguages": "All languages",
+    "tag": "Tag",
+    "allTags": "All tags",
+    "sort": "Sort",
+    "sortRelevance": "Most relevant",
+    "sortUpdated": "Recently updated",
+    "sortName": "Name A–Z",
+    "noResults": "No matching scripts.",
+    "empty": "No scripts yet. Create the first one.",
+    "updated": "updated"
+  },
+  "editor": {
+    "newTitle": "New script",
+    "editTitle": "Edit script",
+    "name": "Name",
+    "slug": "Slug (used in URLs)",
+    "slugAuto": "Generated from the name",
+    "slugChangeHint": "The old slug keeps pointing to this script and can never be reused by another one.",
+    "tags": "Tags (comma separated)",
+    "bom": "Add UTF-8 BOM (for Windows PowerShell 5.1)",
+    "content": "Script content",
+    "description": "Description (Markdown)",
+    "message": "Version note",
+    "messageHint": "What changed in this save?",
+    "eol": {
+      "bash": "Saved with LF line endings, UTF-8.",
+      "sh": "Saved with LF line endings, UTF-8.",
+      "python": "Saved with LF line endings, UTF-8.",
+      "powershell": "Saved with CRLF line endings, UTF-8.",
+      "batch": "Saved with CRLF line endings, UTF-8.",
+      "other": "Line endings kept as typed, UTF-8."
+    }
+  },
+  "script": {
+    "edit": "Edit",
+    "confirmDelete": "Delete script \"{{name}}\"? Its slug can never be reused.",
+    "saved": "Saved version v{{version}}.",
+    "tab": {
+      "code": "Code",
+      "history": "Version history"
+    },
+    "viewingOld": "Viewing old version v{{version}}.",
+    "backToLatest": "Back to latest",
+    "download": "Download",
+    "copy": "Copy",
+    "copied": "Copied",
+    "deletedUser": "(deleted user)",
+    "latest": "latest",
+    "view": "View",
+    "diffPrev": "Diff with previous",
+    "diffLatest": "Diff with latest",
+    "rollback": "Restore",
+    "confirmRollback": "Restore the content of v{{version}}? This creates a new version; history is kept.",
+    "noDiff": "No differences.",
+    "transfer": "Transfer ownership",
+    "transferTo": "Transfer to this user",
+    "confirmTransfer": "Transfer \"{{name}}\" to {{user}}? You may lose access.",
+    "secrets": {
+      "title": "Possible secrets detected",
+      "line": "Line {{line}}",
+      "hint": "Move secrets to environment variables or a vault. Scripts containing secrets cannot be made public.",
+      "badge": "secret"
+    }
+  },
+  "secretRules": {
+    "private_key": "Private key",
+    "aws_access_key_id": "AWS access key",
+    "aws_secret_access_key": "AWS secret key",
+    "github_token": "GitHub token",
+    "gitlab_token": "GitLab token",
+    "slack_token": "Slack token",
+    "slack_webhook": "Slack webhook",
+    "teams_webhook": "Teams webhook",
+    "telegram_bot_token": "Telegram bot token",
+    "google_api_key": "Google API key",
+    "stripe_live_key": "Stripe live key",
+    "azure_storage_key": "Azure storage key",
+    "jwt": "JWT",
+    "scriptrepo_token": "ScriptRepo API token",
+    "url_credentials": "Password in URL",
+    "powershell_plaintext_securestring": "Plain-text password in ConvertTo-SecureString",
+    "hardcoded_password": "Hard-coded password/key"
   }
 }

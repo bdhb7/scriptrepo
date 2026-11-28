@@ -135,3 +135,54 @@ export type SessionRow = {
   user_agent: string;
   current: boolean;
 };
+
+export type Language = "bash" | "sh" | "powershell" | "python" | "batch" | "other";
+
+export type UserBrief = { id: string; email: string; display_name: string };
+
+export type SecretFinding = { rule: string; line: number };
+
+export type ScriptSummary = {
+  id: string;
+  name: string;
+  slug: string;
+  language: Language;
+  tags: string[];
+  visibility: "private" | "public";
+  current_version: number;
+  owner: UserBrief;
+  created_at: string;
+  updated_at: string;
+};
+
+export type VersionMeta = {
+  version: number;
+  sha256: string;
+  size_bytes: number;
+  language: Language;
+  bom: boolean;
+  message: string;
+  author: UserBrief | null;
+  created_at: string;
+  secret_findings: SecretFinding[];
+};
+
+export type Version = VersionMeta & { content: string };
+
+export type Script = ScriptSummary & {
+  description: string;
+  bom: boolean;
+  can_edit: boolean;
+  head: Version;
+  saved_version: number | null;
+};
+
+export type Diff = {
+  from_version: number;
+  to_version: number;
+  from_sha256: string;
+  to_sha256: string;
+  diff: string;
+  added: number;
+  removed: number;
+};

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { lazy, type ReactNode, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, Route, Routes } from "react-router";
 
@@ -11,6 +11,7 @@ import { AdminUsersPage } from "./pages/AdminUsersPage";
 import { InvitePage } from "./pages/InvitePage";
 import { LoginPage } from "./pages/LoginPage";
 import { MfaSetupPage } from "./pages/MfaSetupPage";
+import { ScriptsPage } from "./pages/ScriptsPage";
 import { SecurityPage } from "./pages/SecurityPage";
 import {
   ConfirmEmailPage,
@@ -18,6 +19,14 @@ import {
   ForgotPasswordPage,
   ResetPasswordPage,
 } from "./pages/TokenPages";
+
+// CodeMirror is large: load it only on pages that show or edit code.
+const ScriptDetailPage = lazy(() =>
+  import("./pages/ScriptDetailPage").then((m) => ({ default: m.ScriptDetailPage })),
+);
+const ScriptEditPage = lazy(() =>
+  import("./pages/ScriptEditPage").then((m) => ({ default: m.ScriptEditPage })),
+);
 
 function RequireAuth({ admin = false, children }: { admin?: boolean; children: ReactNode }) {
   const { t } = useTranslation();
@@ -28,12 +37,7 @@ function RequireAuth({ admin = false, children }: { admin?: boolean; children: R
   }
   if (!me) return <Navigate to="/login" replace />;
   if (admin && me.user.role !== "admin") return <Navigate to="/" replace />;
-  return <>{children}</>;
-}
-
-function HomePage() {
-  const { t } = useTranslation();
-  return <p className="text-zinc-500">{t("home.placeholder")}</p>;
+  return <Suspense fallback={<p>{t("common.loading")}</p>}>{children}</Suspense>;
 }
 
 export function App() {
@@ -61,7 +65,31 @@ export function App() {
             path="/"
             element={
               <RequireAuth>
-                <HomePage />
+                <ScriptsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/scripts/new"
+            element={
+              <RequireAuth>
+                <ScriptEditPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/s/:slug"
+            element={
+              <RequireAuth>
+                <ScriptDetailPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/s/:slug/edit"
+            element={
+              <RequireAuth>
+                <ScriptEditPage />
               </RequireAuth>
             }
           />

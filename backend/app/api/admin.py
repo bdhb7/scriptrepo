@@ -31,6 +31,7 @@ from app.schemas import (
 from app.security import ratelimit
 from app.security.sessions import revoke_user_sessions
 from app.services import alerts, audit, mfa, settings_store
+from app.services import scripts as script_svc
 from app.services.users import (
     InvariantError,
     change_role,
@@ -254,13 +255,21 @@ def delete_user(
     if user.id == admin.id:
         raise ApiError(409, "cannot_delete_self")
     _invariant(ensure_admin_removable, db, user)
+    owned = script_svc.owned_count(db, user.id)
+    moved = 0
+    if owned and transfer_to is None:
+        raise ApiError(409, "scripts_need_transfer", count=owned)
     if transfer_to is not None:
         target = _get_user(db, transfer_to)
         if target.status != "active" or target.id == user.id:
             raise ApiError(409, "invalid_transfer_target")
-    # Script ownership transfer is enforced here once scripts exist (phase c).
+        moved = script_svc.transfer_all(db, user.id, target.id)
+    meta: dict = {"email": user.email}
+    if moved:
+        meta["scripts_transferred_to"] = target.email
+        meta["scripts"] = moved
     audit.record(db, "user.deleted", actor=admin, request=request, target_type="user",
-                 target_id=user.id, meta={"email": user.email})
+                 target_id=user.id, meta=meta)
     db.delete(user)
     db.commit()
 

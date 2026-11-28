@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.security.emails import Email
 
@@ -203,3 +203,120 @@ class Page[T](BaseModel):
     total: int
     page: int
     page_size: int
+
+
+# --- scripts -----------------------------------------------------------------------
+
+Language = Literal["bash", "sh", "powershell", "python", "batch", "other"]
+# Generous character cap; the real limit (1 MiB of UTF-8) is enforced after normalising.
+CONTENT_MAX_CHARS = 1_100_000
+
+
+class UserBriefOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    email: str
+    display_name: str
+
+
+class ScriptIn(BaseModel):
+    # No whitespace stripping: leading indentation and the trailing newline are part of
+    # the script (and of its SHA-256). Only the name is trimmed.
+    model_config = ConfigDict(extra="forbid")
+
+    @field_validator("name", "slug", check_fields=False)
+    @classmethod
+    def _trim(cls, v: str | None) -> str | None:
+        return v.strip() if isinstance(v, str) else v
+
+
+class ScriptCreateIn(ScriptIn):
+    name: str = Field(min_length=1, max_length=200)
+    slug: str | None = Field(default=None, min_length=1, max_length=100)
+    description: str = Field(default="", max_length=20_000)
+    language: Language
+    tags: list[str] = Field(default=[], max_length=20)
+    content: str = Field(min_length=1, max_length=CONTENT_MAX_CHARS)
+    bom: bool = False
+    message: str = Field(default="", max_length=200)
+
+
+class ScriptUpdateIn(ScriptIn):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    slug: str | None = Field(default=None, min_length=1, max_length=100)
+    description: str | None = Field(default=None, max_length=20_000)
+    language: Language | None = None
+    tags: list[str] | None = Field(default=None, max_length=20)
+    bom: bool | None = None
+    content: str | None = Field(default=None, min_length=1, max_length=CONTENT_MAX_CHARS)
+    message: str = Field(default="", max_length=200)
+    # Required whenever the served bytes change (optimistic concurrency).
+    base_version: int | None = Field(default=None, ge=1)
+
+
+class RollbackIn(Strict):
+    version: int = Field(ge=1)
+    base_version: int = Field(ge=1)
+
+
+class TransferIn(Strict):
+    new_owner_id: uuid.UUID
+
+
+class SecretFinding(BaseModel):
+    rule: str
+    line: int
+
+
+class ScriptSummaryOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    slug: str
+    language: Language
+    tags: list[str]
+    visibility: str
+    current_version: int
+    owner: UserBriefOut
+    created_at: datetime
+    updated_at: datetime
+
+
+class VersionMetaOut(BaseModel):
+    version: int
+    sha256: str
+    size_bytes: int
+    language: Language
+    bom: bool
+    message: str
+    author: UserBriefOut | None
+    created_at: datetime
+    secret_findings: list[SecretFinding]
+
+
+class VersionOut(VersionMetaOut):
+    content: str
+
+
+class ScriptOut(ScriptSummaryOut):
+    description: str
+    bom: bool
+    can_edit: bool
+    head: VersionOut
+    # Set by create/update when the saved content triggered the secret scanner.
+    saved_version: int | None = None
+
+
+class DiffOut(BaseModel):
+    from_version: int
+    to_version: int
+    from_sha256: str
+    to_sha256: str
+    diff: str
+    added: int
+    removed: int
+
+
+class TagCount(BaseModel):
+    tag: str
+    count: int
