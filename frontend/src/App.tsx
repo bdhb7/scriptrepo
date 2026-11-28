@@ -1,6 +1,6 @@
 import { lazy, type ReactNode, Suspense } from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate, Route, Routes } from "react-router";
+import { Navigate, Route, Routes, useLocation } from "react-router";
 
 import { ApiError } from "./api/client";
 
@@ -11,6 +11,7 @@ import { AdminUsersPage } from "./pages/AdminUsersPage";
 import { InvitePage } from "./pages/InvitePage";
 import { LoginPage } from "./pages/LoginPage";
 import { MfaSetupPage } from "./pages/MfaSetupPage";
+import { NotFoundPage } from "./pages/NotFoundPage";
 import { ScriptsPage } from "./pages/ScriptsPage";
 import { SecurityPage } from "./pages/SecurityPage";
 import {
@@ -36,6 +37,9 @@ const SharedLinkPage = lazy(() =>
 const AdminApprovalsPage = lazy(() =>
   import("./pages/AdminPages").then((m) => ({ default: m.AdminApprovalsPage })),
 );
+const AdminAuditPage = lazy(() =>
+  import("./pages/AdminAuditPage").then((m) => ({ default: m.AdminAuditPage })),
+);
 const AdminSettingsPage = lazy(() =>
   import("./pages/AdminPages").then((m) => ({ default: m.AdminSettingsPage })),
 );
@@ -51,11 +55,13 @@ function Lazy({ children }: { children: ReactNode }) {
 function RequireAuth({ admin = false, children }: { admin?: boolean; children: ReactNode }) {
   const { t } = useTranslation();
   const { data: me, isLoading, error } = useMe();
+  const location = useLocation();
   if (isLoading) return <p>{t("common.loading")}</p>;
   if (error instanceof ApiError && error.code === "mfa_setup_required") {
     return <Navigate to="/setup-2fa" replace />;
   }
-  if (!me) return <Navigate to="/login" replace />;
+  // Remember where the user was going; LoginPage sends them back there.
+  if (!me) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   if (admin && me.user.role !== "admin") return <Navigate to="/" replace />;
   return <Suspense fallback={<p>{t("common.loading")}</p>}>{children}</Suspense>;
 }
@@ -77,6 +83,14 @@ export function App() {
             element={
               <RequireAuth admin>
                 <AdminApprovalsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/admin/audit"
+            element={
+              <RequireAuth admin>
+                <AdminAuditPage />
               </RequireAuth>
             }
           />
@@ -140,7 +154,7 @@ export function App() {
               </RequireAuth>
             }
           />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
     </>

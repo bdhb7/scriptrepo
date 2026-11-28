@@ -11,8 +11,8 @@ import {
   type UserBrief,
 } from "../api/client";
 import { useConfig } from "../hooks/useConfig";
-import { copyText } from "../lib/clipboard";
 import { errorMessage } from "../lib/errors";
+import { useConfirm, useCopy } from "./feedback";
 import { Alert, Badge, Button, Field } from "./ui";
 
 const select = "rounded-md border border-zinc-300 bg-transparent px-2 py-1 text-sm dark:border-zinc-700";
@@ -49,6 +49,7 @@ function Visibility({ script }: { script: Script }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const config = useConfig();
+  const confirm = useConfirm();
   const { run, error } = useRun();
   const refresh = () => qc.invalidateQueries({ queryKey: ["script", script.slug] });
   const pending = script.pending_approval;
@@ -83,8 +84,8 @@ function Visibility({ script }: { script: Script }) {
         {script.public_version && (
           <Button
             variant="danger"
-            onClick={() =>
-              confirm(t("sharing.confirmUnpublish")) &&
+            onClick={async () =>
+              (await confirm({ title: t("sharing.unpublish"), body: t("sharing.confirmUnpublish"), confirmLabel: t("sharing.unpublish"), danger: true })) &&
               run(() => api(`/api/scripts/${script.id}/unpublish`, { method: "POST" })).then(refresh)
             }
           >
@@ -175,6 +176,7 @@ function Links({ script }: { script: Script }) {
   const [label, setLabel] = useState("");
   const [days, setDays] = useState<number | "">("");
   const [created, setCreated] = useState<ShareLinkCreated | null>(null);
+  const copy = useCopy();
   const links = useQuery({
     queryKey: ["share-links", script.id],
     queryFn: () => api<ShareLink[]>(`/api/scripts/${script.id}/links`),
@@ -213,7 +215,7 @@ function Links({ script }: { script: Script }) {
               <div key={name} className="flex items-center gap-2">
                 <span className="w-20 shrink-0">{name}</span>
                 <code className="min-w-0 flex-1 truncate font-mono text-xs">{value}</code>
-                <button type="button" className="underline" onClick={() => copyText(value)}>
+                <button type="button" className="underline" onClick={() => copy(value)}>
                   {t("script.copy")}
                 </button>
               </div>

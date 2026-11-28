@@ -13,13 +13,14 @@ import {
   type VersionMeta,
 } from "../api/client";
 import { CodeView } from "../components/CodeView";
+import { useConfirm, useCopy, useToast } from "../components/feedback";
 import { Markdown } from "../components/Markdown";
 import { OneLiners } from "../components/OneLiners";
 import { SharingPanel } from "../components/SharingPanel";
 import { Alert, Badge, Button } from "../components/ui";
-import { copyText } from "../lib/clipboard";
 import { useConfig } from "../hooks/useConfig";
 import { errorMessage } from "../lib/errors";
+import { useTitle } from "../lib/useTitle";
 import { formatBytes, LANGUAGE_COLORS, LANGUAGE_LABELS, parseUnifiedDiff } from "../lib/scripts";
 
 export function ScriptDetailPage() {
@@ -33,6 +34,8 @@ export function ScriptDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"code" | "history">("code");
   const config = useConfig();
+  const confirm = useConfirm();
+  const toast = useToast();
 
   const script = useQuery({
     queryKey: ["script", slug],
@@ -40,6 +43,7 @@ export function ScriptDetailPage() {
     retry: false,
   });
   const s = script.data;
+  useTitle(s?.name);
   const version = useQuery({
     queryKey: ["script-version", s?.id, viewing],
     queryFn: () => api<Version>(`/api/scripts/${s!.id}/versions/${viewing}`),
@@ -61,9 +65,10 @@ export function ScriptDetailPage() {
   };
 
   const remove = async () => {
-    if (!confirm(t("script.confirmDelete", { name: s.name }))) return;
+    if (!(await confirm({ title: t("script.deleteTitle"), body: t("script.confirmDelete", { name: s.name }), confirmLabel: t("users.delete"), danger: true }))) return;
     try {
       await api(`/api/scripts/${s.id}`, { method: "DELETE" });
+      toast(t("script.deleted"));
       qc.invalidateQueries({ queryKey: ["scripts"] });
       navigate("/");
     } catch (err) {
@@ -201,12 +206,7 @@ function VersionInfo({
   fmt: (iso: string) => string;
 }) {
   const { t } = useTranslation();
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    if (!(await copyText(v.sha256))) return;
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  };
+  const copy = useCopy();
   return (
     <div className="space-y-1 rounded-md bg-zinc-50 p-3 text-xs dark:bg-zinc-900">
       {!isHead && (
@@ -231,8 +231,8 @@ function VersionInfo({
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">SHA-256</span>
         <code className="break-all font-mono">{v.sha256}</code>
-        <button onClick={copy} className="text-indigo-600 hover:underline">
-          {copied ? t("script.copied") : t("script.copy")}
+        <button onClick={() => copy(v.sha256)} className="text-indigo-600 hover:underline">
+          {t("script.copy")}
         </button>
       </div>
     </div>
@@ -251,6 +251,7 @@ function History({
   onChanged: (s: Script) => void;
 }) {
   const { t } = useTranslation();
+  const confirm = useConfirm();
   const [pair, setPair] = useState<[number, number] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const versions = useQuery({
@@ -264,7 +265,7 @@ function History({
   });
 
   const rollback = async (n: number) => {
-    if (!confirm(t("script.confirmRollback", { version: n }))) return;
+    if (!(await confirm({ title: t("script.rollback"), body: t("script.confirmRollback", { version: n }), confirmLabel: t("script.rollback") }))) return;
     try {
       onChanged(
         await api<Script>(`/api/scripts/${script.id}/rollback`, {
@@ -366,6 +367,7 @@ function DiffView({ diff, onClose }: { diff: Diff; onClose: () => void }) {
 function TransferBox({ script, onDone }: { script: Script; onDone: () => void }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
+  const confirm = useConfirm();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -376,7 +378,7 @@ function TransferBox({ script, onDone }: { script: Script; onDone: () => void })
   });
 
   const transfer = async (u: UserBrief) => {
-    if (!confirm(t("script.confirmTransfer", { name: script.name, user: u.email }))) return;
+    if (!(await confirm({ title: t("script.transfer"), body: t("script.confirmTransfer", { name: script.name, user: u.email }), confirmLabel: t("script.transferTo"), danger: true }))) return;
     try {
       await api(`/api/scripts/${script.id}/transfer`, { method: "POST", body: { new_owner_id: u.id } });
       qc.invalidateQueries({ queryKey: ["script", script.slug] });

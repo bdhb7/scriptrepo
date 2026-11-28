@@ -1,11 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
 
 import { api, type LoginResult } from "../api/client";
 import { Alert, Button, Card, Field } from "../components/ui";
+import { useMe } from "../hooks/useMe";
 import { errorMessage } from "../lib/errors";
+import { useTitle } from "../lib/useTitle";
 import { getPasskeyAssertion, webauthnSupported } from "../lib/webauthn";
 
 type Method = "totp" | "webauthn" | "email" | "recovery";
@@ -14,6 +16,12 @@ export function LoginPage() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { data: me } = useMe();
+  useTitle(t("login.title"));
+  // Only same-app paths: never an absolute URL from history state (open redirect).
+  const wanted = (location.state as { from?: string } | null)?.from;
+  const from = wanted?.startsWith("/") && !wanted.startsWith("//") ? wanted : "/";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [methods, setMethods] = useState<Method[] | null>(null);
@@ -23,7 +31,7 @@ export function LoginPage() {
   const finish = (result: LoginResult) => {
     if (result.status === "ok" && result.me) {
       qc.setQueryData(["me"], result.me);
-      navigate("/");
+      navigate(from, { replace: true });
     } else if (result.status === "mfa_setup_required") {
       navigate("/setup-2fa");
     } else {
@@ -44,6 +52,8 @@ export function LoginPage() {
       setBusy(false);
     }
   };
+
+  if (me && !methods) return <Navigate to={from} replace />;
 
   if (methods) {
     return (

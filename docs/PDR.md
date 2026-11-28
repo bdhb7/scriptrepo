@@ -1,6 +1,6 @@
 # ScriptRepo — Product Design & Requirements (PDR)
 
-> Trạng thái: bản nháp · Cập nhật: 2026-11-28 · Nhánh: `main` (sau giai đoạn d)
+> Trạng thái: bản nháp · Cập nhật: 2026-11-28 · Nhánh: `main` (sau giai đoạn e)
 
 ## 1. Tổng quan
 
@@ -41,7 +41,7 @@ cao, có thể tải trực tiếp (`curl … | sh`) qua một raw endpoint tác
 | (b) | 2FA, đặt lại mật khẩu, đổi email, cảnh báo bảo mật | ✅ Hoàn thành (`5dcac46`) |
 | (c) | Quản lý script: CRUD, phiên bản bất biến, diff, rollback, tìm kiếm, quét secret | ✅ Hoàn thành |
 | (d) | Visibility/chia sẻ, share link, raw endpoint, one-liner, API token, bộ đếm, duyệt public | ✅ Hoàn thành |
-| (e) | Hoàn thiện UI + dark mode (theo spec gốc) | ⏳ Đã lên lịch |
+| (e) | Hoàn thiện UI + dark mode (theo spec gốc) | ✅ Hoàn thành |
 | (f) | Production: `docker-compose.yml`, tài liệu cài đặt, SMTP, HTTPS, nâng cấp, backup | ⏳ Đã lên lịch |
 
 Nội dung (c), (d), (f) lấy từ các ghi chú trong code và README:
@@ -131,10 +131,23 @@ Nội dung (c), (d), (f) lấy từ các ghi chú trong code và README:
   `/p/<slug>`, trang share link, hàng đợi duyệt có diff, cài đặt hệ thống, quản lý API token.
 - **Chưa làm (tùy chọn trong spec):** chữ ký minisign `/r/<slug>@<v>.sig`.
 
-### 3.5 Chất lượng
+### 3.5 Giai đoạn (e): Hoàn thiện giao diện
+- **Audit log** cho admin: lọc theo hành động (cả theo tiền tố như `auth.*`), người thực hiện, kết
+  quả, khoảng ngày; phân trang; xem chi tiết metadata; xuất CSV (cần sudo).
+- **Phản hồi:** toast "Đã copy"/"Đã lưu" dùng chung; hộp thoại xác nhận riêng thay `confirm()`/`prompt()`
+  (xóa user còn script: chọn người nhận ngay trong hộp thoại).
+- **Danh sách script:** dạng thẻ hoặc bảng (nhớ lựa chọn), thanh tìm kiếm + bộ lọc dính trên cùng,
+  phím `/` để tìm, Enter mở khi chỉ có 1 kết quả, skeleton khi tải, nút xóa bộ lọc.
+- **Responsive:** header dính, menu thu gọn trên điện thoại, bảng người dùng thành thẻ, hộp thoại
+  dạng bottom sheet trên màn hình nhỏ.
+- **Dark mode:** nút xoay vòng Sáng/Tối/Hệ thống (nhớ lựa chọn, áp dụng trước khi vẽ trang).
+- **Khác:** trang 404, error boundary, tiêu đề tab theo trang, skip link, favicon, quay lại đúng
+  trang sau khi đăng nhập (chỉ đường dẫn nội bộ), nút có viền focus cho bàn phím.
+
+### 3.6 Chất lượng
 - **Test backend:** 266 test pytest (raw endpoint chạy bằng đúng role `sr_raw`) chạy trên PostgreSQL thật, dùng role ít quyền giống
   production (auth, mfa, webauthn, audit, invite, reset…).
-- **Test frontend:** Vitest cho `errors`, `webauthn`, `scripts`, `oneliners`.
+- **Test frontend:** 29 test Vitest, gồm test component bằng Testing Library (toast copy, hộp xác nhận, one-liner, theme, danh sách script).
 - **Migration:** `0001_auth_core` … `0004_sharing_raw`.
 
 ## 4. Yêu cầu cho các giai đoạn đã lên lịch

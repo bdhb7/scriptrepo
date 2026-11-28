@@ -7,6 +7,8 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 
 import { App } from "./App";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { FeedbackProvider } from "./components/feedback";
 import { watchSystemTheme } from "./lib/theme";
 
 watchSystemTheme();
@@ -17,10 +19,14 @@ const queryClient = new QueryClient({
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
-    </QueryClientProvider>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
+          <FeedbackProvider>
+            <App />
+          </FeedbackProvider>
+        </BrowserRouter>
+      </QueryClientProvider>
+    </ErrorBoundary>
   </StrictMode>,
 );

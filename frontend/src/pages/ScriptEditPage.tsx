@@ -7,6 +7,7 @@ import { api, ApiError, type Language, type Script } from "../api/client";
 import { CodeView } from "../components/CodeView";
 import { Alert, Button, Field } from "../components/ui";
 import { errorMessage } from "../lib/errors";
+import { useTitle } from "../lib/useTitle";
 import { LANGUAGE_LABELS, LANGUAGES } from "../lib/scripts";
 
 type Form = {
@@ -40,6 +41,7 @@ export function ScriptEditPage() {
   const [form, setForm] = useState<Form>(EMPTY);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useTitle(editing ? t("editor.editTitle") : t("editor.newTitle"));
 
   const existing = useQuery({
     queryKey: ["script", slug],

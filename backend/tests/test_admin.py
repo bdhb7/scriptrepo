@@ -143,3 +143,10 @@ def test_csv_formula_injection_escaped():
     assert _csv_cell("=HYPERLINK(1)") == "'=HYPERLINK(1)"
     assert _csv_cell("+1") == "'+1"
     assert _csv_cell("normal") == "normal"
+
+
+def test_audit_action_list(admin_api):
+    admin_api.post("/api/admin/users", json={"email": "z@example.com", "display_name": "Z"})
+    actions = admin_api.get("/api/admin/audit/actions").json()
+    assert "auth.login" in actions and "user.invited" in actions
+    assert actions == sorted(set(actions))

@@ -13,7 +13,7 @@ export function Button({
   }[variant];
   return (
     <button
-      className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${styles} ${className}`}
+      className={`rounded-md px-3 py-1.5 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 disabled:cursor-not-allowed ${styles} ${className}`}
       {...props}
     />
   );

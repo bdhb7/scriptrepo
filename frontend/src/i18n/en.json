@@ -9,12 +9,17 @@
     "logout": "Sign out",
     "public": "Public",
     "approvals": "Approvals",
-    "settings": "Settings"
+    "settings": "Settings",
+    "skip": "Skip to content",
+    "main": "Main navigation",
+    "menu": "Menu",
+    "language": "Switch language (Tiếng Việt / English)"
   },
   "theme": {
     "light": "Light",
     "dark": "Dark",
-    "system": "System"
+    "system": "System",
+    "label": "Theme"
   },
   "login": {
     "title": "Sign in",
@@ -62,7 +67,11 @@
     "mfaPending": "No 2FA yet",
     "resetMfa": "Reset 2FA",
     "confirmResetMfa": "Remove all 2FA methods of {{email}}? They will have to set it up again.",
-    "transferPrompt": "{{email}} still owns {{count}} scripts. Enter the email of the user who should receive them:"
+    "transferPrompt": "{{email}} still owns {{count}} scripts. Enter the email of the user who should receive them:",
+    "deleted": "User deleted",
+    "invited": "Invitation sent to {{email}}",
+    "transferTitle": "Transfer scripts before deleting",
+    "transferAndDelete": "Transfer scripts and delete"
   },
   "role": {
     "admin": "Admin",
@@ -78,7 +87,8 @@
     "save": "Save",
     "cancel": "Cancel",
     "saved": "Saved.",
-    "close": "Close"
+    "close": "Close",
+    "confirm": "Confirm"
   },
   "errors": {
     "invalid_credentials": "Incorrect email or password.",
@@ -139,7 +149,10 @@
     "not_pending": "This request was already handled.",
     "invalid_expiry": "Invalid expiry.",
     "invalid_share_target": "You can only share with active accounts.",
-    "cannot_share_with_owner": "The owner already has full access."
+    "cannot_share_with_owner": "The owner already has full access.",
+    "crashTitle": "Something broke",
+    "crashBody": "This page failed to render. Reload; if it keeps failing, tell an administrator.",
+    "reload": "Reload"
   },
   "mfa": {
     "title": "Two-factor authentication",
@@ -270,7 +283,14 @@
     "scope": "Scope",
     "scopeAll": "All",
     "scopeMine": "Mine",
-    "scopeShared": "Shared with me"
+    "scopeShared": "Shared with me",
+    "view": "View",
+    "view_cards": "Cards",
+    "view_table": "Table",
+    "count": "{{count}} scripts",
+    "owner": "Owner",
+    "updatedCol": "Updated",
+    "pagination": "Pagination"
   },
   "editor": {
     "newTitle": "New script",
@@ -323,7 +343,9 @@
       "line": "Line {{line}}",
       "hint": "Move secrets to environment variables or a vault. Scripts containing secrets cannot be made public.",
       "badge": "secret"
-    }
+    },
+    "deleteTitle": "Delete script",
+    "deleted": "Script deleted"
   },
   "secretRules": {
     "private_key": "Private key",
@@ -453,5 +475,35 @@
     "search": "Search by name or tag…",
     "empty": "No public scripts yet.",
     "sharedNotice": "You are viewing this script through a share link."
+  },
+  "feedback": {
+    "copied": "Copied",
+    "copyFailed": "Copy failed, select and copy manually"
+  },
+  "audit": {
+    "title": "Audit log",
+    "hint": "Append-only; every row is hash-chained to the previous one (verify with python -m app.cli verify-audit). Click a row for details.",
+    "export": "Export CSV",
+    "exported": "CSV exported",
+    "action": "Action",
+    "allActions": "All actions",
+    "actor": "Actor (email)",
+    "result": "Result",
+    "anyResult": "Any result",
+    "ok": "Success",
+    "failed": "Failed",
+    "since": "From",
+    "until": "To",
+    "clear": "Clear filters",
+    "time": "Time",
+    "target": "Target",
+    "details": "Details",
+    "empty": "No matching entries.",
+    "total": "{{count}} entries"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "This address does not exist or you are not allowed to see it.",
+    "home": "Go home"
   }
 }

@@ -9,12 +9,17 @@
     "logout": "Đăng xuất",
     "public": "Công khai",
     "approvals": "Duyệt",
-    "settings": "Cài đặt"
+    "settings": "Cài đặt",
+    "skip": "Bỏ qua tới nội dung",
+    "main": "Điều hướng chính",
+    "menu": "Menu",
+    "language": "Đổi ngôn ngữ (Tiếng Việt / English)"
   },
   "theme": {
     "light": "Sáng",
     "dark": "Tối",
-    "system": "Theo hệ thống"
+    "system": "Theo hệ thống",
+    "label": "Giao diện"
   },
   "login": {
     "title": "Đăng nhập",
@@ -62,7 +67,11 @@
     "mfaPending": "Chưa có 2FA",
     "resetMfa": "Reset 2FA",
     "confirmResetMfa": "Gỡ toàn bộ 2FA của {{email}}? Người dùng sẽ phải thiết lập lại.",
-    "transferPrompt": "{{email}} còn {{count}} script. Nhập email người nhận các script này:"
+    "transferPrompt": "{{email}} còn {{count}} script. Nhập email người nhận các script này:",
+    "deleted": "Đã xóa người dùng",
+    "invited": "Đã gửi lời mời tới {{email}}",
+    "transferTitle": "Chuyển script trước khi xóa",
+    "transferAndDelete": "Chuyển script và xóa"
   },
   "role": {
     "admin": "Admin",
@@ -78,7 +87,8 @@
     "save": "Lưu",
     "cancel": "Hủy",
     "saved": "Đã lưu.",
-    "close": "Đóng"
+    "close": "Đóng",
+    "confirm": "Xác nhận"
   },
   "errors": {
     "invalid_credentials": "Email hoặc mật khẩu không đúng.",
@@ -139,7 +149,10 @@
     "not_pending": "Yêu cầu này đã được xử lý.",
     "invalid_expiry": "Thời hạn không hợp lệ.",
     "invalid_share_target": "Chỉ chia sẻ được cho tài khoản đang hoạt động.",
-    "cannot_share_with_owner": "Chủ sở hữu đã có toàn quyền."
+    "cannot_share_with_owner": "Chủ sở hữu đã có toàn quyền.",
+    "crashTitle": "Trang gặp lỗi",
+    "crashBody": "Đã có lỗi khi hiển thị trang này. Hãy tải lại; nếu vẫn lỗi, báo quản trị viên.",
+    "reload": "Tải lại"
   },
   "mfa": {
     "title": "Xác thực 2 lớp",
@@ -270,7 +283,14 @@
     "scope": "Phạm vi",
     "scopeAll": "Tất cả",
     "scopeMine": "Của tôi",
-    "scopeShared": "Được chia sẻ"
+    "scopeShared": "Được chia sẻ",
+    "view": "Kiểu hiển thị",
+    "view_cards": "Thẻ",
+    "view_table": "Bảng",
+    "count": "{{count}} script",
+    "owner": "Người tạo",
+    "updatedCol": "Cập nhật",
+    "pagination": "Phân trang"
   },
   "editor": {
     "newTitle": "Tạo script",
@@ -323,7 +343,9 @@
       "line": "Dòng {{line}}",
       "hint": "Hãy chuyển secret sang biến môi trường hoặc kho bí mật. Script chứa secret sẽ không thể đặt công khai.",
       "badge": "secret"
-    }
+    },
+    "deleteTitle": "Xóa script",
+    "deleted": "Đã xóa script"
   },
   "secretRules": {
     "private_key": "Private key",
@@ -453,5 +475,35 @@
     "search": "Tìm theo tên hoặc tag…",
     "empty": "Chưa có script công khai.",
     "sharedNotice": "Bạn đang xem script qua link chia sẻ."
+  },
+  "feedback": {
+    "copied": "Đã copy",
+    "copyFailed": "Không copy được, hãy chọn và copy thủ công"
+  },
+  "audit": {
+    "title": "Nhật ký kiểm toán",
+    "hint": "Chỉ ghi thêm, mỗi dòng nối hash với dòng trước (kiểm tra bằng python -m app.cli verify-audit). Bấm vào một dòng để xem chi tiết.",
+    "export": "Xuất CSV",
+    "exported": "Đã xuất CSV",
+    "action": "Hành động",
+    "allActions": "Mọi hành động",
+    "actor": "Người thực hiện (email)",
+    "result": "Kết quả",
+    "anyResult": "Mọi kết quả",
+    "ok": "Thành công",
+    "failed": "Thất bại",
+    "since": "Từ ngày",
+    "until": "Đến ngày",
+    "clear": "Xóa bộ lọc",
+    "time": "Thời gian",
+    "target": "Đối tượng",
+    "details": "Chi tiết",
+    "empty": "Không có bản ghi phù hợp.",
+    "total": "{{count}} bản ghi"
+  },
+  "notFound": {
+    "title": "Không tìm thấy trang",
+    "body": "Địa chỉ này không tồn tại hoặc bạn không có quyền xem.",
+    "home": "Về trang chủ"
   }
 }

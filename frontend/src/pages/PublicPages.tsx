@@ -12,11 +12,13 @@ import { OneLiners } from "../components/OneLiners";
 import { Alert, Badge } from "../components/ui";
 import { useConfig } from "../hooks/useConfig";
 import { errorMessage } from "../lib/errors";
+import { useTitle } from "../lib/useTitle";
 import { dropHash } from "../lib/hashToken";
 import { formatBytes, LANGUAGE_COLORS, LANGUAGE_LABELS } from "../lib/scripts";
 
 export function PublicListPage() {
   const { t, i18n } = useTranslation();
+  useTitle(t("public.title"));
   const [q, setQ] = useState("");
   const list = useQuery({
     queryKey: ["public-scripts", q],
@@ -65,6 +67,7 @@ export function PublicListPage() {
 
 function ScriptView({ s, shareToken }: { s: PublicScript; shareToken?: string }) {
   const { t } = useTranslation();
+  useTitle(s.name);
   const config = useConfig();
   const v = s.version;
   return (

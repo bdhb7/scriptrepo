@@ -338,6 +338,12 @@ def _audit_query(
     return stmt
 
 
+@router.get("/audit/actions")
+def audit_actions(db: DB, admin: AdminUser) -> list[str]:
+    """Distinct action names, for the filter dropdown."""
+    return list(db.scalars(select(AuditLog.action).distinct().order_by(AuditLog.action)))
+
+
 @router.get("/audit")
 def list_audit(
     db: DB,

@@ -2,8 +2,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Language } from "../api/client";
-import { copyText } from "../lib/clipboard";
 import { type Auth, oneLiners, rawUrl } from "../lib/oneliners";
+import { useCopy } from "./feedback";
 import { Alert } from "./ui";
 
 type Props = {
@@ -20,7 +20,7 @@ type Props = {
 
 function CopyRow({ label, command }: { label: string; command: string }) {
   const { t } = useTranslation();
-  const [done, setDone] = useState(false);
+  const copy = useCopy();
   return (
     <div className="space-y-1">
       <div className="text-xs font-medium text-zinc-500">{label}</div>
@@ -30,15 +30,11 @@ function CopyRow({ label, command }: { label: string; command: string }) {
         </code>
         <button
           type="button"
-          onClick={async () => {
-            if (await copyText(command)) {
-              setDone(true);
-              setTimeout(() => setDone(false), 1500);
-            }
-          }}
-          className="shrink-0 rounded-md border border-zinc-300 px-3 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+          onClick={() => copy(command)}
+          aria-label={`${t("script.copy")}: ${label}`}
+          className="shrink-0 rounded-md bg-indigo-600 px-3 text-xs font-medium text-white hover:bg-indigo-500"
         >
-          {done ? t("script.copied") : t("script.copy")}
+          {t("script.copy")}
         </button>
       </div>
     </div>
@@ -103,20 +99,10 @@ export function OneLiners({ language, slug, version, sha256, rawBase, modes, sha
 }
 
 function CopyLink({ label, text }: { label: string; text: string }) {
-  const { t } = useTranslation();
-  const [done, setDone] = useState(false);
+  const copy = useCopy();
   return (
-    <button
-      type="button"
-      className="text-indigo-600 hover:underline"
-      onClick={async () => {
-        if (await copyText(text)) {
-          setDone(true);
-          setTimeout(() => setDone(false), 1500);
-        }
-      }}
-    >
-      {done ? t("script.copied") : label}
+    <button type="button" className="text-indigo-600 hover:underline" onClick={() => copy(text)}>
+      {label}
     </button>
   );
 }

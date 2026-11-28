@@ -2,7 +2,7 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api, type EnrollResult } from "../api/client";
-import { copyText } from "../lib/clipboard";
+import { useCopy } from "./feedback";
 import { errorMessage } from "../lib/errors";
 import { createPasskey, webauthnSupported } from "../lib/webauthn";
 import { Alert, Button, Field } from "./ui";
@@ -173,6 +173,7 @@ export function EmailEnroll({ onDone }: { onDone: Done }) {
 export function RecoveryCodes({ codes, onClose }: { codes: string[]; onClose: () => void }) {
   const { t } = useTranslation();
   const [saved, setSaved] = useState(false);
+  const copy = useCopy();
   const text = codes.join("\n");
 
   const download = () => {
@@ -194,7 +195,7 @@ export function RecoveryCodes({ codes, onClose }: { codes: string[]; onClose: ()
         ))}
       </ul>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="ghost" onClick={() => copyText(text)}>
+        <Button type="button" variant="ghost" onClick={() => copy(text)}>
           {t("mfa.recovery.copy")}
         </Button>
         <Button type="button" variant="ghost" onClick={download}>

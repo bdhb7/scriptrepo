@@ -7,6 +7,7 @@ import { api, type Approval, type Diff, type Version } from "../api/client";
 import { CodeView } from "../components/CodeView";
 import { Alert, Badge, Button, Field } from "../components/ui";
 import { errorMessage } from "../lib/errors";
+import { useTitle } from "../lib/useTitle";
 import { parseUnifiedDiff } from "../lib/scripts";
 
 const DIFF_STYLES = {
@@ -19,6 +20,7 @@ const DIFF_STYLES = {
 
 export function AdminApprovalsPage() {
   const { t, i18n } = useTranslation();
+  useTitle(t("approval.title"));
   const [status, setStatus] = useState("pending");
   const list = useQuery({
     queryKey: ["approvals", status],
@@ -139,6 +141,7 @@ type Settings = { public_scripts_enabled: boolean; enforce_mfa_all: boolean; ver
 export function AdminSettingsPage() {
   const { t } = useTranslation();
   const qc = useQueryClient();
+  useTitle(t("settings.title"));
   const current = useQuery({ queryKey: ["admin-settings"], queryFn: () => api<Settings>("/api/admin/settings") });
   const [form, setForm] = useState<Settings | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);

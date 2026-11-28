@@ -10,12 +10,13 @@ import {
   type MfaStatus,
   type SessionRow,
 } from "../api/client";
+import { useConfirm, useCopy } from "../components/feedback";
 import { EmailEnroll, PasskeyEnroll, RecoveryCodes, TotpEnroll } from "../components/mfa";
 import { Alert, Badge, Button, Field } from "../components/ui";
 import { useConfig } from "../hooks/useConfig";
 import { useMe } from "../hooks/useMe";
-import { copyText } from "../lib/clipboard";
 import { errorMessage } from "../lib/errors";
+import { useTitle } from "../lib/useTitle";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -60,6 +61,7 @@ const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "—
 export function SecurityPage() {
   const { t } = useTranslation();
   const { data: me } = useMe();
+  useTitle(t("security.title"));
   if (!me) return null;
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -124,6 +126,7 @@ function TwoFactorSection() {
   const [adding, setAdding] = useState<"totp" | "webauthn" | "email" | null>(null);
   const [codes, setCodes] = useState<string[] | null>(null);
   const { run, feedback } = useAction();
+  const confirm = useConfirm();
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["mfa-status"] });
@@ -134,12 +137,12 @@ function TwoFactorSection() {
     if (r.recovery_codes) setCodes(r.recovery_codes);
     refresh();
   };
-  const remove = (path: string) => {
-    if (!confirm(t("mfa.confirmRemove"))) return;
+  const remove = async (path: string) => {
+    if (!(await confirm({ title: t("mfa.remove"), body: t("mfa.confirmRemove"), confirmLabel: t("mfa.remove"), danger: true }))) return;
     run(() => api(path, { method: "DELETE" })).then(refresh);
   };
-  const regenerate = () => {
-    if (!confirm(t("mfa.recovery.confirmRegenerate"))) return;
+  const regenerate = async () => {
+    if (!(await confirm({ title: t("mfa.recovery.regenerate"), body: t("mfa.recovery.confirmRegenerate"), confirmLabel: t("mfa.recovery.regenerate") }))) return;
     run(async () => {
       const r = await api<{ recovery_codes: string[] }>("/api/account/mfa/recovery-codes", { method: "POST" });
       setCodes(r.recovery_codes);
@@ -336,6 +339,7 @@ function TokensSection() {
   const [days, setDays] = useState(90);
   const [created, setCreated] = useState<string | null>(null);
   const { run, feedback } = useAction();
+  const copy = useCopy();
   const refresh = () => qc.invalidateQueries({ queryKey: ["api-tokens"] });
   const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString(i18n.language) : "—");
   const max = config.data?.api_token_max_days ?? 365;
@@ -363,7 +367,7 @@ function TokensSection() {
             <div className="font-medium">{t("tokens.once")}</div>
             <div className="flex items-center gap-2">
               <code className="min-w-0 flex-1 break-all font-mono text-xs">{created}</code>
-              <button type="button" className="underline" onClick={() => copyText(created)}>
+              <button type="button" className="underline" onClick={() => copy(created)}>
                 {t("script.copy")}
               </button>
             </div>
