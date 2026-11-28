@@ -14,8 +14,11 @@ import {
 } from "../api/client";
 import { CodeView } from "../components/CodeView";
 import { Markdown } from "../components/Markdown";
+import { OneLiners } from "../components/OneLiners";
+import { SharingPanel } from "../components/SharingPanel";
 import { Alert, Badge, Button } from "../components/ui";
 import { copyText } from "../lib/clipboard";
+import { useConfig } from "../hooks/useConfig";
 import { errorMessage } from "../lib/errors";
 import { formatBytes, LANGUAGE_COLORS, LANGUAGE_LABELS, parseUnifiedDiff } from "../lib/scripts";
 
@@ -29,6 +32,7 @@ export function ScriptDetailPage() {
   const [viewing, setViewing] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"code" | "history">("code");
+  const config = useConfig();
 
   const script = useQuery({
     queryKey: ["script", slug],
@@ -74,7 +78,12 @@ export function ScriptDetailPage() {
           <h1 className="text-xl font-semibold">{s.name}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-zinc-500">
             <Badge color={LANGUAGE_COLORS[s.language]}>{LANGUAGE_LABELS[s.language]}</Badge>
-            <Badge color="bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">{t(`visibility.${s.visibility}`)}</Badge>
+            <Badge color={s.public_version ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200" : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"}>
+              {s.public_version ? t("visibility.publicV", { version: s.public_version }) : t("visibility.private")}
+            </Badge>
+            {s.access === "view" || s.access === "edit" ? (
+              <Badge color="bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200">{t(`sharing.perm.${s.access}`)}</Badge>
+            ) : null}
             <span className="font-mono">/{s.slug}</span>
             <span>· v{s.current_version}</span>
             <span>· {s.owner.display_name}</span>
@@ -90,9 +99,11 @@ export function ScriptDetailPage() {
             <Link to={`/s/${s.slug}/edit`}>
               <Button>{t("script.edit")}</Button>
             </Link>
-            <Button variant="danger" onClick={remove}>
-              {t("users.delete")}
-            </Button>
+            {s.can_manage && (
+              <Button variant="danger" onClick={remove}>
+                {t("users.delete")}
+              </Button>
+            )}
           </div>
         )}
       </div>
@@ -101,6 +112,20 @@ export function ScriptDetailPage() {
       {justSaved && <Alert kind="ok">{t("script.saved", { version: justSaved })}</Alert>}
       <SecretWarning findings={shown.secret_findings} />
 
+      {config.data && (
+        <OneLiners
+          key={shown.version}
+          language={shown.language}
+          slug={s.slug}
+          version={shown.version}
+          sha256={shown.sha256}
+          rawBase={config.data.raw_base_url}
+          // Anonymous fetch works only for an approved version of a public script.
+          modes={shown.approved_at && s.public_version ? ["none", "token"] : ["token"]}
+          downloadHref={`/api/scripts/${s.id}/versions/${shown.version}/download`}
+        />
+      )}
+
       {s.description && (
         <div className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
           <Markdown>{s.description}</Markdown>
@@ -108,7 +133,7 @@ export function ScriptDetailPage() {
       )}
 
       <div role="tablist" className="flex gap-1 border-b border-zinc-200 text-sm dark:border-zinc-800">
-        {(["code", "history"] as const).map((x) => (
+        {(s.access === "public" ? (["code"] as const) : (["code", "history"] as const)).map((x) => (
           <button
             key={x}
             role="tab"
@@ -138,7 +163,8 @@ export function ScriptDetailPage() {
         />
       )}
 
-      {s.can_edit && <TransferBox script={s} onDone={refresh} />}
+      {s.can_manage && <SharingPanel script={s} />}
+      {s.can_manage && <TransferBox script={s} onDone={() => navigate("/")} />}
     </div>
   );
 }
@@ -337,8 +363,9 @@ function DiffView({ diff, onClose }: { diff: Diff; onClose: () => void }) {
   );
 }
 
-function TransferBox({ script, onDone }: { script: Script; onDone: (s: Script) => void }) {
+function TransferBox({ script, onDone }: { script: Script; onDone: () => void }) {
   const { t } = useTranslation();
+  const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -351,8 +378,10 @@ function TransferBox({ script, onDone }: { script: Script; onDone: (s: Script) =
   const transfer = async (u: UserBrief) => {
     if (!confirm(t("script.confirmTransfer", { name: script.name, user: u.email }))) return;
     try {
-      onDone(await api<Script>(`/api/scripts/${script.id}/transfer`, { method: "POST", body: { new_owner_id: u.id } }));
-      setOpen(false);
+      await api(`/api/scripts/${script.id}/transfer`, { method: "POST", body: { new_owner_id: u.id } });
+      qc.invalidateQueries({ queryKey: ["script", script.slug] });
+      qc.invalidateQueries({ queryKey: ["scripts"] });
+      onDone();
     } catch (err) {
       setError(errorMessage(t, err));
     }

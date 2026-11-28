@@ -68,6 +68,23 @@ class Settings(BaseSettings):
     # Comma-separated CIDRs of reverse proxies whose X-Forwarded-For is trusted.
     trusted_proxies: str = ""
 
+    # Public approval: may an admin approve a version they authored/requested themselves?
+    allow_self_approval: bool = False
+    share_link_default_days: int = Field(default=7, ge=1)
+    share_link_max_days: int = Field(default=90, ge=1)
+    api_token_max_days: int = Field(default=365, ge=1, le=365)
+    # Raw endpoint limits (per client IP).
+    raw_rate_limit_per_minute: int = 120
+    # Failed raw lookups (401/404/410) per IP in 10 minutes before an admin alert + block.
+    raw_fail_alert_threshold: int = 30
+
+    # Optional admin alert webhooks. Secrets: set via .env only.
+    webhook_slack_url: SecretStr = SecretStr("")
+    webhook_teams_url: SecretStr = SecretStr("")
+    webhook_telegram_bot_token: SecretStr = SecretStr("")
+    webhook_telegram_chat_id: str = ""
+    webhook_timeout_seconds: float = 10.0
+
     smtp_host: str = "localhost"
     smtp_port: int = 587
     smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
@@ -87,6 +104,11 @@ class Settings(BaseSettings):
     @cached_property
     def public_origin(self) -> str:
         parts = urlsplit(self.public_base_url)
+        return f"{parts.scheme}://{parts.netloc}"
+
+    @cached_property
+    def raw_origin(self) -> str:
+        parts = urlsplit(self.raw_base_url)
         return f"{parts.scheme}://{parts.netloc}"
 
     @cached_property

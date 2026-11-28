@@ -150,6 +150,7 @@ export type ScriptSummary = {
   tags: string[];
   visibility: "private" | "public";
   current_version: number;
+  public_version: number | null;
   owner: UserBrief;
   created_at: string;
   updated_at: string;
@@ -165,14 +166,29 @@ export type VersionMeta = {
   author: UserBrief | null;
   created_at: string;
   secret_findings: SecretFinding[];
+  approved_at: string | null;
 };
 
 export type Version = VersionMeta & { content: string };
 
+export type Access = "manage" | "edit" | "view" | "public";
+
+export type ApprovalBrief = {
+  id: string;
+  version: number;
+  kind: "publish" | "update";
+  status: "pending" | "approved" | "rejected" | "cancelled" | "superseded";
+  requested_by: UserBrief | null;
+  requested_at: string;
+};
+
 export type Script = ScriptSummary & {
   description: string;
   bom: boolean;
+  access: Access;
   can_edit: boolean;
+  can_manage: boolean;
+  pending_approval: ApprovalBrief | null;
   head: Version;
   saved_version: number | null;
 };
@@ -185,4 +201,70 @@ export type Diff = {
   diff: string;
   added: number;
   removed: number;
+};
+
+export type AppConfig = {
+  public_base_url: string;
+  raw_base_url: string;
+  public_scripts_enabled: boolean;
+  share_link_default_days: number;
+  share_link_max_days: number;
+  api_token_max_days: number;
+};
+
+export type Share = { user: UserBrief; permission: "view" | "edit"; created_at: string };
+
+export type ShareLink = {
+  id: string;
+  label: string;
+  expires_at: string;
+  revoked_at: string | null;
+  access_count: number;
+  last_access_at: string | null;
+  created_at: string;
+};
+
+export type ShareLinkCreated = ShareLink & { token: string; raw_url: string; web_url: string };
+
+export type PublicScript = {
+  name: string;
+  slug: string;
+  description: string;
+  language: Language;
+  tags: string[];
+  owner_name: string;
+  version: Version;
+  pinned_url: string;
+  latest_url: string;
+};
+
+export type PublicScriptSummary = {
+  name: string;
+  slug: string;
+  language: Language;
+  tags: string[];
+  version: number;
+  owner_name: string;
+  updated_at: string;
+};
+
+export type Approval = ApprovalBrief & {
+  script: ScriptSummary;
+  decided_by: UserBrief | null;
+  decided_at: string | null;
+  note: string;
+  sha256: string | null;
+  secret_findings: SecretFinding[];
+};
+
+export type ApiToken = {
+  id: string;
+  name: string;
+  prefix: string;
+  scopes: string[];
+  expires_at: string;
+  revoked_at: string | null;
+  last_used_at: string | null;
+  last_used_ip: string | null;
+  created_at: string;
 };

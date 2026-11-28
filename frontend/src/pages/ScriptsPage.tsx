@@ -19,6 +19,7 @@ export function ScriptsPage() {
   const language = params.get("language") ?? "";
   const tag = params.get("tag") ?? "";
   const sort = params.get("sort") ?? "relevance";
+  const scope = params.get("scope") ?? "all";
   const page = Number(params.get("page") ?? "1") || 1;
   const [draft, setDraft] = useState(q);
 
@@ -37,9 +38,9 @@ export function ScriptsPage() {
   }, [draft]);
 
   const scripts = useQuery({
-    queryKey: ["scripts", q, language, tag, sort, page],
+    queryKey: ["scripts", q, language, tag, sort, scope, page],
     queryFn: () => {
-      const search = new URLSearchParams({ sort, page: String(page), page_size: String(PAGE_SIZE) });
+      const search = new URLSearchParams({ sort, scope, page: String(page), page_size: String(PAGE_SIZE) });
       if (q) search.set("q", q);
       if (language) search.set("language", language);
       if (tag) search.set("tag", tag);
@@ -90,6 +91,11 @@ export function ScriptsPage() {
             </option>
           ))}
         </select>
+        <select aria-label={t("scripts.scope")} value={scope} onChange={(e) => set("scope", e.target.value === "all" ? "" : e.target.value)} className={select}>
+          <option value="all">{t("scripts.scopeAll")}</option>
+          <option value="mine">{t("scripts.scopeMine")}</option>
+          <option value="shared">{t("scripts.scopeShared")}</option>
+        </select>
         <select aria-label={t("scripts.sort")} value={sort} onChange={(e) => set("sort", e.target.value)} className={select}>
           <option value="relevance">{t("scripts.sortRelevance")}</option>
           <option value="updated">{t("scripts.sortUpdated")}</option>
@@ -100,7 +106,7 @@ export function ScriptsPage() {
       {scripts.isLoading && <p>{t("common.loading")}</p>}
       {data && data.items.length === 0 && (
         <p className="py-8 text-center text-zinc-500">
-          {q || language || tag ? t("scripts.noResults") : t("scripts.empty")}
+          {q || language || tag || scope !== "all" ? t("scripts.noResults") : t("scripts.empty")}
         </p>
       )}
 
@@ -114,9 +120,11 @@ export function ScriptsPage() {
               <div className="flex items-start gap-2">
                 <span className="mr-auto font-medium">{s.name}</span>
                 <Badge color={LANGUAGE_COLORS[s.language]}>{LANGUAGE_LABELS[s.language]}</Badge>
-                <Badge color="bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                  {t(`visibility.${s.visibility}`)}
-                </Badge>
+                {s.public_version ? (
+                  <Badge color="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">{t("visibility.public")}</Badge>
+                ) : (
+                  <Badge color="bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">{t("visibility.private")}</Badge>
+                )}
               </div>
               <div className="mt-1 font-mono text-xs text-zinc-500">/{s.slug} · v{s.current_version}</div>
               {s.tags.length > 0 && (

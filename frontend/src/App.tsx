@@ -24,9 +24,29 @@ import {
 const ScriptDetailPage = lazy(() =>
   import("./pages/ScriptDetailPage").then((m) => ({ default: m.ScriptDetailPage })),
 );
+const PublicListPage = lazy(() =>
+  import("./pages/PublicPages").then((m) => ({ default: m.PublicListPage })),
+);
+const PublicScriptPage = lazy(() =>
+  import("./pages/PublicPages").then((m) => ({ default: m.PublicScriptPage })),
+);
+const SharedLinkPage = lazy(() =>
+  import("./pages/PublicPages").then((m) => ({ default: m.SharedLinkPage })),
+);
+const AdminApprovalsPage = lazy(() =>
+  import("./pages/AdminPages").then((m) => ({ default: m.AdminApprovalsPage })),
+);
+const AdminSettingsPage = lazy(() =>
+  import("./pages/AdminPages").then((m) => ({ default: m.AdminSettingsPage })),
+);
 const ScriptEditPage = lazy(() =>
   import("./pages/ScriptEditPage").then((m) => ({ default: m.ScriptEditPage })),
 );
+
+function Lazy({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  return <Suspense fallback={<p>{t("common.loading")}</p>}>{children}</Suspense>;
+}
 
 function RequireAuth({ admin = false, children }: { admin?: boolean; children: ReactNode }) {
   const { t } = useTranslation();
@@ -49,6 +69,25 @@ export function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/invite" element={<InvitePage />} />
           <Route path="/setup-2fa" element={<MfaSetupPage />} />
+          <Route path="/public" element={<Lazy><PublicListPage /></Lazy>} />
+          <Route path="/p/:slug" element={<Lazy><PublicScriptPage /></Lazy>} />
+          <Route path="/l/:slug" element={<Lazy><SharedLinkPage /></Lazy>} />
+          <Route
+            path="/admin/approvals"
+            element={
+              <RequireAuth admin>
+                <AdminApprovalsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/admin/settings"
+            element={
+              <RequireAuth admin>
+                <AdminSettingsPage />
+              </RequireAuth>
+            }
+          />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/confirm-email" element={<ConfirmEmailPage />} />

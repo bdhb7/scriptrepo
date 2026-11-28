@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -7,8 +8,10 @@ from app.api.errors import ApiError
 from app.config import get_settings
 from app.db import get_db
 from app.models import User, UserSession
+from app.models.sharing import TOKEN_SCOPES
 from app.security.client_ip import client_ip, ip_in_networks
 from app.security.sessions import has_sudo, load_session
+from app.services import api_tokens
 
 DB = Annotated[Session, Depends(get_db)]
 
@@ -84,3 +87,65 @@ def require_admin(request: Request, user: CurrentUser) -> User:
 
 
 AdminUser = Annotated[User, Depends(require_admin)]
+
+
+# --- API tokens ----------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Actor:
+    """Who is calling: a browser session (all scopes, may hold sudo) or a personal API
+    token (its scopes only, never sudo)."""
+
+    user: User
+    session: UserSession | None
+    scopes: frozenset[str]
+
+    @property
+    def sudo(self) -> bool:
+        return self.session is not None and has_sudo(self.session)
+
+
+ALL_SCOPES = frozenset(TOKEN_SCOPES)
+
+
+def bearer_token(request: Request) -> str | None:
+    auth = request.headers.get("authorization", "")
+    scheme, _, value = auth.partition(" ")
+    return value.strip() if scheme.lower() == "bearer" and value.strip() else None
+
+
+def _actor(request: Request, db: DB) -> Actor:
+    token = bearer_token(request)
+    if token is not None:
+        found = api_tokens.authenticate(db, token, client_ip(request))
+        if found is None:
+            raise ApiError(401, "invalid_token", headers={"WWW-Authenticate": "Bearer"})
+        db.commit()  # persist last-used
+        row, user = found
+        return Actor(user=user, session=None, scopes=frozenset(row.scopes))
+    sess = current_session(any_session(request, db))
+    return Actor(user=sess.user, session=sess, scopes=ALL_SCOPES)
+
+
+def _scoped(scope: str):
+    def dep(request: Request, db: DB) -> Actor:
+        actor = _actor(request, db)
+        if scope not in actor.scopes:
+            raise ApiError(403, "insufficient_scope", scope=scope)
+        return actor
+
+    return dep
+
+
+ReadActor = Annotated[Actor, Depends(_scoped("scripts:read"))]
+WriteActor = Annotated[Actor, Depends(_scoped("scripts:write"))]
+
+
+def _session_actor(sess: CurrentSession) -> Actor:
+    """Browser session only: sharing, publishing, token and approval management are not
+    available to API tokens."""
+    return Actor(user=sess.user, session=sess, scopes=ALL_SCOPES)
+
+
+SessionActor = Annotated[Actor, Depends(_session_actor)]

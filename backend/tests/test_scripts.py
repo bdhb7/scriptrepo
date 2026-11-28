@@ -371,7 +371,7 @@ def test_public_script_blocks_secrets():
         user = db.scalar(select(User))
         result = svc.create(db, user, name="p", slug=None, description="", language="bash",
                             tags=[], content="echo ok", bom=False, message="")
-        result.script.visibility = "public"
+        result.script.public_version = 1
         with pytest.raises(ContentError, match="secrets_in_public_script"):
             svc.update(db, user, result.script, base_version=1,
                        content='TOKEN="ghp_' + "a" * 36 + '"', message="")

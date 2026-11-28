@@ -4,12 +4,14 @@ import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
 
 import { api } from "../api/client";
+import { useConfig } from "../hooks/useConfig";
 import { useMe } from "../hooks/useMe";
 import { getThemePref, setThemePref, type ThemePref } from "../lib/theme";
 
 export function Layout() {
   const { t, i18n } = useTranslation();
   const { data: me } = useMe();
+  const config = useConfig();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [theme, setTheme] = useState<ThemePref>(getThemePref());
@@ -35,11 +37,34 @@ export function Layout() {
               <NavLink to="/" end className={navClass}>
                 {t("nav.scripts")}
               </NavLink>
-              {me.user.role === "admin" && (
-                <NavLink to="/admin/users" className={navClass}>
-                  {t("nav.users")}
+              {config.data?.public_scripts_enabled && (
+                <NavLink to="/public" className={navClass}>
+                  {t("nav.public")}
                 </NavLink>
               )}
+              {me.user.role === "admin" && (
+                <>
+                  <NavLink to="/admin/users" className={navClass}>
+                    {t("nav.users")}
+                  </NavLink>
+                  <NavLink to="/admin/approvals" className={navClass}>
+                    {t("nav.approvals")}
+                  </NavLink>
+                  <NavLink to="/admin/settings" className={navClass}>
+                    {t("nav.settings")}
+                  </NavLink>
+                </>
+              )}
+            </nav>
+          )}
+          {!me && config.data?.public_scripts_enabled && (
+            <nav className="flex gap-1">
+              <NavLink to="/public" className={navClass}>
+                {t("nav.public")}
+              </NavLink>
+              <NavLink to="/login" className={navClass}>
+                {t("login.submit")}
+              </NavLink>
             </nav>
           )}
           <div className="ml-auto flex items-center gap-2">

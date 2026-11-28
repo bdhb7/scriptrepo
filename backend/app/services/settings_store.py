@@ -10,6 +10,8 @@ from app.models import SystemSetting
 DEFAULTS: dict[str, Any] = {
     "public_scripts_enabled": True,
     "enforce_mfa_all": False,
+    # Versions kept per script; older never-public versions are pruned. 0 = keep all.
+    "version_retention": 100,
 }
 
 

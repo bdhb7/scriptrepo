@@ -177,6 +177,7 @@ class UserUpdateIn(Strict):
 class SettingsIn(Strict):
     public_scripts_enabled: bool | None = None
     enforce_mfa_all: bool | None = None
+    version_retention: int | None = Field(default=None, ge=0, le=10_000)
 
 
 class TestEmailIn(Strict):
@@ -277,6 +278,7 @@ class ScriptSummaryOut(BaseModel):
     tags: list[str]
     visibility: str
     current_version: int
+    public_version: int | None = None
     owner: UserBriefOut
     created_at: datetime
     updated_at: datetime
@@ -292,16 +294,30 @@ class VersionMetaOut(BaseModel):
     author: UserBriefOut | None
     created_at: datetime
     secret_findings: list[SecretFinding]
+    approved_at: datetime | None = None
 
 
 class VersionOut(VersionMetaOut):
     content: str
 
 
+class ApprovalBriefOut(BaseModel):
+    id: uuid.UUID
+    version: int
+    kind: str
+    status: str
+    requested_by: UserBriefOut | None
+    requested_at: datetime
+
+
 class ScriptOut(ScriptSummaryOut):
     description: str
     bom: bool
+    # manage (owner/admin) > edit > view (shared) > public (approved version only)
+    access: Literal["manage", "edit", "view", "public"]
     can_edit: bool
+    can_manage: bool
+    pending_approval: ApprovalBriefOut | None = None
     head: VersionOut
     # Set by create/update when the saved content triggered the secret scanner.
     saved_version: int | None = None
@@ -320,3 +336,109 @@ class DiffOut(BaseModel):
 class TagCount(BaseModel):
     tag: str
     count: int
+
+
+# --- sharing, approvals, tokens ------------------------------------------------------
+
+SharePermission = Literal["view", "edit"]
+Scope = Literal["scripts:read", "scripts:write"]
+
+
+class ShareIn(Strict):
+    user_id: uuid.UUID
+    permission: SharePermission
+
+
+class ShareOut(BaseModel):
+    user: UserBriefOut
+    permission: SharePermission
+    created_at: datetime
+
+
+class ShareLinkIn(Strict):
+    label: str = Field(default="", max_length=100)
+    days: int | None = Field(default=None, ge=1, le=365)
+
+
+class ShareLinkOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    label: str
+    expires_at: datetime
+    revoked_at: datetime | None
+    access_count: int
+    last_access_at: datetime | None
+    created_at: datetime
+
+
+class ShareLinkCreatedOut(ShareLinkOut):
+    # Shown once.
+    token: str
+    raw_url: str
+    web_url: str
+
+
+class SharedViewIn(Strict):
+    slug: str = Field(min_length=1, max_length=100)
+    token: str = Field(min_length=10, max_length=128)
+
+
+class PublicScriptOut(BaseModel):
+    """What anonymous visitors and share-link holders see: one version, no history."""
+
+    name: str
+    slug: str
+    description: str
+    language: Language
+    tags: list[str]
+    owner_name: str
+    version: VersionOut
+    pinned_url: str
+    latest_url: str
+
+
+class ApprovalOut(ApprovalBriefOut):
+    script: ScriptSummaryOut
+    decided_by: UserBriefOut | None
+    decided_at: datetime | None
+    note: str
+    sha256: str | None
+    secret_findings: list[SecretFinding] = []
+
+
+class RejectIn(Strict):
+    note: str = Field(default="", max_length=500)
+
+
+class ApiTokenIn(Strict):
+    name: str = Field(min_length=1, max_length=100)
+    scopes: list[Scope] = Field(min_length=1)
+    days: int = Field(ge=1, le=365)
+
+
+class ApiTokenOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
+    prefix: str
+    scopes: list[str]
+    expires_at: datetime
+    revoked_at: datetime | None
+    last_used_at: datetime | None
+    last_used_ip: str | None
+    created_at: datetime
+
+
+class ApiTokenCreatedOut(ApiTokenOut):
+    token: str  # shown once
+
+
+class AppConfigOut(BaseModel):
+    public_base_url: str
+    raw_base_url: str
+    public_scripts_enabled: bool
+    share_link_default_days: int
+    share_link_max_days: int
+    api_token_max_days: int

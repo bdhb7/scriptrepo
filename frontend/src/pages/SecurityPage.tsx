@@ -2,10 +2,19 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api, type EnrollResult, type Me, type MfaStatus, type SessionRow } from "../api/client";
+import {
+  api,
+  type ApiToken,
+  type EnrollResult,
+  type Me,
+  type MfaStatus,
+  type SessionRow,
+} from "../api/client";
 import { EmailEnroll, PasskeyEnroll, RecoveryCodes, TotpEnroll } from "../components/mfa";
 import { Alert, Badge, Button, Field } from "../components/ui";
+import { useConfig } from "../hooks/useConfig";
 import { useMe } from "../hooks/useMe";
+import { copyText } from "../lib/clipboard";
 import { errorMessage } from "../lib/errors";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -59,6 +68,7 @@ export function SecurityPage() {
       <TwoFactorSection />
       <PasswordSection />
       <EmailSection current={me.user.email} />
+      <TokensSection />
       <SessionsSection />
     </div>
   );
@@ -312,6 +322,98 @@ function SessionsSection() {
           {t("sessions.revokeOthers")}
         </Button>
       )}
+    </Section>
+  );
+}
+
+function TokensSection() {
+  const { t, i18n } = useTranslation();
+  const qc = useQueryClient();
+  const config = useConfig();
+  const tokens = useQuery({ queryKey: ["api-tokens"], queryFn: () => api<ApiToken[]>("/api/account/tokens") });
+  const [name, setName] = useState("");
+  const [write, setWrite] = useState(false);
+  const [days, setDays] = useState(90);
+  const [created, setCreated] = useState<string | null>(null);
+  const { run, feedback } = useAction();
+  const refresh = () => qc.invalidateQueries({ queryKey: ["api-tokens"] });
+  const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString(i18n.language) : "—");
+  const max = config.data?.api_token_max_days ?? 365;
+
+  const create = async (e: FormEvent) => {
+    e.preventDefault();
+    await run(async () => {
+      const r = await api<ApiToken & { token: string }>("/api/account/tokens", {
+        method: "POST",
+        body: { name, days, scopes: write ? ["scripts:read", "scripts:write"] : ["scripts:read"] },
+      });
+      setCreated(r.token);
+      setName("");
+    });
+    refresh();
+  };
+
+  return (
+    <Section title={t("tokens.title")}>
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">{t("tokens.hint")}</p>
+      {feedback}
+      {created && (
+        <Alert kind="ok">
+          <div className="space-y-1">
+            <div className="font-medium">{t("tokens.once")}</div>
+            <div className="flex items-center gap-2">
+              <code className="min-w-0 flex-1 break-all font-mono text-xs">{created}</code>
+              <button type="button" className="underline" onClick={() => copyText(created)}>
+                {t("script.copy")}
+              </button>
+            </div>
+            <div className="text-xs">{t("tokens.usage")}</div>
+            <button type="button" className="underline" onClick={() => setCreated(null)}>
+              {t("common.close")}
+            </button>
+          </div>
+        </Alert>
+      )}
+      <form onSubmit={create} className="grid gap-3 sm:grid-cols-[1fr_8rem_auto] sm:items-end">
+        <Field label={t("tokens.name")} required maxLength={100} placeholder="laptop, ci-runner…" value={name} onChange={(e) => setName(e.target.value)} />
+        <Field label={t("tokens.days", { max })} type="number" min={1} max={max} required value={days} onChange={(e) => setDays(Number(e.target.value))} />
+        <Button type="submit">{t("tokens.create")}</Button>
+        <label className="flex items-center gap-2 text-sm sm:col-span-3">
+          <input type="checkbox" checked={write} onChange={(e) => setWrite(e.target.checked)} />
+          {t("tokens.write")}
+        </label>
+      </form>
+      <ul className="divide-y divide-zinc-200 text-sm dark:divide-zinc-800">
+        {tokens.data?.map((tok) => {
+          const dead = tok.revoked_at || new Date(tok.expires_at).getTime() < Date.now();
+          return (
+            <li key={tok.id} className="flex flex-wrap items-center gap-2 py-2">
+              <div className="min-w-0 flex-1">
+                <div>
+                  <span className="font-medium">{tok.name}</span>{" "}
+                  <code className="text-xs text-zinc-500">{tok.prefix}…</code>{" "}
+                  {tok.scopes.map((sc) => (
+                    <Badge key={sc} color="bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">{sc}</Badge>
+                  ))}
+                </div>
+                <div className="text-xs text-zinc-500">
+                  {t("tokens.expires")} {fmt(tok.expires_at)} · {t("tokens.lastUsed")} {fmt(tok.last_used_at)}
+                  {tok.last_used_ip ? ` (${tok.last_used_ip})` : ""}
+                </div>
+              </div>
+              {dead ? (
+                <Badge color="bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                  {tok.revoked_at ? t("sharing.revoked") : t("sharing.expired")}
+                </Badge>
+              ) : (
+                <Button variant="ghost" onClick={() => run(() => api(`/api/account/tokens/${tok.id}`, { method: "DELETE" })).then(refresh)}>
+                  {t("sharing.revoke")}
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </Section>
   );
 }

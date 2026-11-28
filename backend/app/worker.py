@@ -14,9 +14,11 @@ from app.config import get_settings
 from app.db import new_session
 from app.email.sender import send_message
 from app.logging import configure_logging
-from app.models import EmailOutbox, UserSession, UserToken
+from app.models import EmailOutbox, UserSession, UserToken, WebhookOutbox
 from app.models.base import utcnow
 from app.security import ratelimit
+from app.services import scripts as script_svc
+from app.services import settings_store, webhooks
 
 log = logging.getLogger("app.worker")
 
@@ -62,6 +64,45 @@ def process_outbox() -> int:
         return len(rows)
 
 
+def process_webhooks() -> int:
+    with new_session() as db:
+        rows = db.scalars(
+            select(WebhookOutbox)
+            .where(WebhookOutbox.status == "pending", WebhookOutbox.next_attempt_at <= utcnow())
+            .order_by(WebhookOutbox.created_at)
+            .limit(BATCH)
+            .with_for_update(skip_locked=True)
+        ).all()
+        for msg in rows:
+            try:
+                webhooks.send(msg.channel, msg.text)
+            except Exception as exc:  # noqa: BLE001
+                msg.attempts += 1
+                # Exception text may embed the URL (and its secret): keep the type only.
+                code = getattr(exc, "code", None)
+                msg.last_error = type(exc).__name__ + (f" {code}" if code else "")
+                if msg.attempts >= MAX_ATTEMPTS:
+                    msg.status = "failed"
+                    log.error("webhook failed permanently", extra={"channel": msg.channel})
+                else:
+                    msg.next_attempt_at = utcnow() + timedelta(seconds=30 * 2**msg.attempts)
+                    log.warning("webhook send failed", extra={"channel": msg.channel})
+            else:
+                msg.status = "sent"
+                msg.sent_at = utcnow()
+        db.commit()
+        return len(rows)
+
+
+def prune_versions() -> int:
+    with new_session() as db:
+        n = script_svc.prune_versions(db, int(settings_store.get(db, "version_retention")))
+        db.commit()
+    if n:
+        log.info("pruned script versions", extra={"count": n})
+    return n
+
+
 def cleanup() -> None:
     now = utcnow()
     with new_session() as db:
@@ -77,8 +118,15 @@ def cleanup() -> None:
                 EmailOutbox.created_at < now - timedelta(days=30),
             )
         )
+        db.execute(
+            delete(WebhookOutbox).where(
+                WebhookOutbox.status.in_(("sent", "failed")),
+                WebhookOutbox.created_at < now - timedelta(days=30),
+            )
+        )
         db.commit()
     ratelimit.purge_expired()
+    prune_versions()
 
 
 def main() -> None:
@@ -89,7 +137,7 @@ def main() -> None:
     last_cleanup = 0.0
     while _running:
         try:
-            n = process_outbox()
+            n = max(process_outbox(), process_webhooks())
             if time.monotonic() - last_cleanup > 300:
                 cleanup()
                 last_cleanup = time.monotonic()

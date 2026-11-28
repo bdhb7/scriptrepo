@@ -6,13 +6,14 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import Select, and_, func, literal, literal_column, or_, select
+from sqlalchemy import Select, and_, delete, exists, func, literal, literal_column, or_, select
 from sqlalchemy import update as sa_update
 from sqlalchemy.orm import Session
 
-from app.models import Script, ScriptSlug, ScriptVersion, User
+from app.models import ApprovalRequest, Script, ScriptShare, ScriptSlug, ScriptVersion, User
 from app.models.base import utcnow
 from app.security import secret_scan
+from app.services import settings_store
 from app.services.script_content import (
     SLUG_RE,
     ContentError,
@@ -27,25 +28,63 @@ from app.services.users import InvariantError
 SEARCH_CONTENT_CHARS = 200_000  # a tsvector is limited to 1 MB
 
 
-# --- access (phase d adds shares and public visibility) -----------------------------
+# --- access ------------------------------------------------------------------------
+# Levels, strongest first:
+#   manage  owner or admin: edit + sharing, visibility, links, transfer, delete
+#   edit    shared with "edit"
+#   view    shared with "view": full history
+#   public  anyone signed in, approved public version only (no history)
 
 
-def can_view(user: User, script: Script) -> bool:
-    return script.deleted_at is None and (user.is_admin or script.owner_id == user.id)
+ACCESS_ORDER = ("public", "view", "edit", "manage")
 
 
-def can_edit(user: User, script: Script) -> bool:
-    return script.deleted_at is None and (user.is_admin or script.owner_id == user.id)
+def share_permission(db: Session, user: User, script: Script) -> str | None:
+    return db.scalar(select(ScriptShare.permission).where(
+        ScriptShare.script_id == script.id, ScriptShare.user_id == user.id
+    ))
 
 
-def acting_on_others(user: User, script: Script) -> bool:
-    """An admin touching someone else's script: treated as an admin action (sudo)."""
-    return script.owner_id != user.id
+def public_enabled(db: Session) -> bool:
+    return bool(settings_store.get(db, "public_scripts_enabled"))
 
 
-def visible_filter(user: User):
+def access(db: Session, user: User, script: Script) -> str | None:
+    if script.deleted_at is not None:
+        return None
+    if user.is_admin or script.owner_id == user.id:
+        return "manage"
+    perm = share_permission(db, user, script)
+    if perm:
+        return perm
+    if script.public_version is not None and public_enabled(db):
+        return "public"
+    return None
+
+
+def at_least(level: str | None, needed: str) -> bool:
+    return level is not None and ACCESS_ORDER.index(level) >= ACCESS_ORDER.index(needed)
+
+
+def admin_override(db: Session, user: User, script: Script) -> bool:
+    """An admin touching a script that is neither theirs nor shared with them for
+    editing: treated as an admin action (needs sudo)."""
+    return (
+        user.is_admin
+        and script.owner_id != user.id
+        and share_permission(db, user, script) != "edit"
+    )
+
+
+def visible_filter(user: User, *, include_public: bool):
     cond = Script.deleted_at.is_(None)
-    return cond if user.is_admin else and_(cond, Script.owner_id == user.id)
+    if user.is_admin:
+        return cond
+    shared = exists().where(ScriptShare.script_id == Script.id, ScriptShare.user_id == user.id)
+    options = [Script.owner_id == user.id, shared]
+    if include_public:
+        options.append(Script.public_version.is_not(None))
+    return and_(cond, or_(*options))
 
 
 # --- lookups -----------------------------------------------------------------------
@@ -132,7 +171,7 @@ def _add_version(
     db: Session, script: Script, norm: Normalized, actor: User, message: str
 ) -> ScriptVersion:
     findings = secret_scan.scan(norm.text)
-    if findings and script.visibility == "public":
+    if findings and script.public_version is not None:
         raise ContentError("secrets_in_public_script")
     number = script.current_version + 1 if script.current_version else 1
     version = ScriptVersion(
@@ -266,18 +305,25 @@ def unified_diff(a: ScriptVersion, b: ScriptVersion) -> dict[str, Any]:
 
 def search_query(
     user: User, *, q: str | None, language: str | None, tag: str | None,
-    owner_id: uuid.UUID | None, visibility: str | None,
+    owner_id: uuid.UUID | None, visibility: str | None, include_public: bool = True,
+    shared_with_me: bool = False,
 ) -> tuple[Select, Any]:
     """Returns (statement, rank expression or None)."""
-    stmt = select(Script).where(visible_filter(user))
+    stmt = select(Script).where(visible_filter(user, include_public=include_public))
+    if shared_with_me:
+        stmt = stmt.where(exists().where(
+            ScriptShare.script_id == Script.id, ScriptShare.user_id == user.id
+        ))
     if language:
         stmt = stmt.where(Script.language == language)
     if tag:
         stmt = stmt.where(Script.tags.any(fold(tag)))
     if owner_id:
         stmt = stmt.where(Script.owner_id == owner_id)
-    if visibility:
-        stmt = stmt.where(Script.visibility == visibility)
+    if visibility == "public":
+        stmt = stmt.where(Script.public_version.is_not(None))
+    elif visibility == "private":
+        stmt = stmt.where(Script.public_version.is_(None))
     rank = None
     if q and q.strip():
         folded = fold(q.strip())[:200]
@@ -288,3 +334,33 @@ def search_query(
             folded, Script.search_name
         )
     return stmt, rank
+
+
+# --- retention ---------------------------------------------------------------------
+
+
+def prune_versions(db: Session, keep: int) -> int:
+    """Delete old versions beyond the newest `keep` of each script, except versions that
+    were ever served publicly (approved), the current one and any awaiting approval.
+    The raw endpoint answers 410 Gone for pruned versions."""
+    if keep <= 0:
+        return 0
+    newer = select(func.count()).select_from(ScriptVersion.__table__.alias("n")).where(
+        literal_column("n.script_id") == ScriptVersion.script_id,
+        literal_column("n.version") > ScriptVersion.version,
+    ).scalar_subquery()
+    pending = exists().where(
+        ApprovalRequest.script_id == ScriptVersion.script_id,
+        ApprovalRequest.version == ScriptVersion.version,
+        ApprovalRequest.status == "pending",
+    )
+    current_or_public = exists().where(
+        Script.id == ScriptVersion.script_id,
+        or_(Script.current_version == ScriptVersion.version,
+            Script.public_version == ScriptVersion.version),
+    )
+    return db.execute(
+        delete(ScriptVersion).where(
+            ScriptVersion.approved_at.is_(None), newer >= keep, ~pending, ~current_or_public,
+        )
+    ).rowcount

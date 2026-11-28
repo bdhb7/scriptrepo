@@ -1,6 +1,6 @@
 # ScriptRepo — Product Design & Requirements (PDR)
 
-> Trạng thái: bản nháp · Cập nhật: 2026-11-28 · Nhánh: `main` (sau giai đoạn c)
+> Trạng thái: bản nháp · Cập nhật: 2026-11-28 · Nhánh: `main` (sau giai đoạn d)
 
 ## 1. Tổng quan
 
@@ -40,7 +40,7 @@ cao, có thể tải trực tiếp (`curl … | sh`) qua một raw endpoint tác
 | (a) | Lõi xác thực, quản lý người dùng, audit log | ✅ Hoàn thành (`aa5fa08`) |
 | (b) | 2FA, đặt lại mật khẩu, đổi email, cảnh báo bảo mật | ✅ Hoàn thành (`5dcac46`) |
 | (c) | Quản lý script: CRUD, phiên bản bất biến, diff, rollback, tìm kiếm, quét secret | ✅ Hoàn thành |
-| (d) | Visibility/chia sẻ, share link, raw endpoint, one-liner, API token, bộ đếm, duyệt public | ⏳ Đã lên lịch |
+| (d) | Visibility/chia sẻ, share link, raw endpoint, one-liner, API token, bộ đếm, duyệt public | ✅ Hoàn thành |
 | (e) | Hoàn thiện UI + dark mode (theo spec gốc) | ⏳ Đã lên lịch |
 | (f) | Production: `docker-compose.yml`, tài liệu cài đặt, SMTP, HTTPS, nâng cấp, backup | ⏳ Đã lên lịch |
 
@@ -104,11 +104,38 @@ Nội dung (c), (d), (f) lấy từ các ghi chú trong code và README:
 - **SPA:** danh sách + tìm kiếm/lọc (trạng thái trong URL), chi tiết (SHA-256, CodeMirror chỉ đọc có
   số dòng, Markdown an toàn), editor CodeMirror 6, lịch sử/diff/rollback, chuyển owner.
 
-### 3.4 Chất lượng
-- **Test backend:** 212 test pytest chạy trên PostgreSQL thật, dùng role ít quyền giống
+### 3.4 Giai đoạn (d): Chia sẻ, công khai, raw endpoint, API token
+- **Quyền:** manage (owner/admin) > edit (chia sẻ sửa) > view (chia sẻ xem, có lịch sử) > public
+  (chỉ thấy phiên bản đã duyệt, không có lịch sử). Người được chia sẻ quyền sửa không đổi được slug,
+  không xóa, chuyển owner, chia sẻ lại hay xin công khai.
+- **Share link:** token 32 byte, chỉ lưu hash, hết hạn bắt buộc (mặc định 7, tối đa 90 ngày), thu hồi
+  được, đếm lượt; trang xem `/l/<slug>#t=` (token ở fragment, gửi trong body).
+- **Duyệt công khai:** xin công khai hoặc sửa script đang công khai tạo yêu cầu cho đúng một phiên bản;
+  người duyệt là admin khác người yêu cầu và người viết phiên bản (`ALLOW_SELF_APPROVAL`); trong lúc
+  chờ, raw vẫn phục vụ bản đã duyệt trước; phiên bản có secret không bao giờ được công khai; chuyển
+  về riêng tư không cần duyệt; công tắc `public_scripts_enabled` tắt mọi truy cập công khai.
+- **Raw endpoint** (`app.raw`, service riêng, role `sr_raw`): `/r/<slug>`, `@<version>`, `?t=`,
+  `Authorization: Bearer`; header theo 10.3; 410 cho script đã xóa/phiên bản đã dọn; rate limit theo IP;
+  quá ngưỡng lỗi 401/404/410 thì báo admin và chặn tạm; bộ đếm theo script/phiên bản/ngày.
+- **API token:** `sr_` + 32 byte, hash, scope `scripts:read`/`scripts:write`, hạn ≤ 1 năm, dùng cho
+  raw và `/api/scripts` (không CSRF khi không có cookie, không bao giờ có sudo), thu hồi khi khóa user
+  hoặc khóa khẩn cấp, email cảnh báo khi tạo.
+- **One-liner:** ghim phiên bản mặc định, tùy chọn latest kèm cảnh báo; chạy ngay, kiểm SHA-256 rồi
+  chạy, tải về rồi chạy, truyền tham số; bash/sh(wget)/python/PowerShell/batch; biến thể Bearer
+  dùng `$SR_TOKEN`.
+- **Thông báo:** email admin + webhook Slack/Teams/Telegram (URL chỉ từ `.env`, không ghi log) khi có
+  yêu cầu duyệt, script công khai thay đổi, truy cập raw bất thường và các cảnh báo cũ.
+- **Giữ phiên bản:** cài đặt `version_retention` (mặc định 100); worker dọn phiên bản chưa từng công
+  khai, giữ phiên bản hiện tại và phiên bản đang chờ duyệt.
+- **SPA:** one-liner đầu trang chi tiết, panel chia sẻ/link/công khai, trang công khai `/public`,
+  `/p/<slug>`, trang share link, hàng đợi duyệt có diff, cài đặt hệ thống, quản lý API token.
+- **Chưa làm (tùy chọn trong spec):** chữ ký minisign `/r/<slug>@<v>.sig`.
+
+### 3.5 Chất lượng
+- **Test backend:** 266 test pytest (raw endpoint chạy bằng đúng role `sr_raw`) chạy trên PostgreSQL thật, dùng role ít quyền giống
   production (auth, mfa, webauthn, audit, invite, reset…).
-- **Test frontend:** Vitest cho `errors`, `webauthn`, `scripts`.
-- **Migration:** `0001_auth_core`, `0002_mfa`, `0003_scripts`.
+- **Test frontend:** Vitest cho `errors`, `webauthn`, `scripts`, `oneliners`.
+- **Migration:** `0001_auth_core` … `0004_sharing_raw`.
 
 ## 4. Yêu cầu cho các giai đoạn đã lên lịch
 

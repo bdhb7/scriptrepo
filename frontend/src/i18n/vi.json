@@ -6,7 +6,10 @@
     "scripts": "Script",
     "users": "Người dùng",
     "audit": "Nhật ký",
-    "logout": "Đăng xuất"
+    "logout": "Đăng xuất",
+    "public": "Công khai",
+    "approvals": "Duyệt",
+    "settings": "Cài đặt"
   },
   "theme": {
     "light": "Sáng",
@@ -128,7 +131,15 @@
     "bom_not_allowed": "BOM chỉ dùng cho PowerShell.",
     "secrets_in_public_script": "Script công khai không được chứa secret.",
     "invalid_transfer_target": "Người nhận phải là tài khoản đang hoạt động.",
-    "scripts_need_transfer": "User này còn {{count}} script. Hãy chọn người nhận trước khi xóa."
+    "scripts_need_transfer": "User này còn {{count}} script. Hãy chọn người nhận trước khi xóa.",
+    "insufficient_scope": "Token không có quyền cần thiết.",
+    "public_disabled": "Script công khai đang bị tắt.",
+    "already_public": "Phiên bản này đã được công khai.",
+    "self_approval_forbidden": "Bạn không thể tự duyệt yêu cầu của mình hoặc phiên bản do mình viết.",
+    "not_pending": "Yêu cầu này đã được xử lý.",
+    "invalid_expiry": "Thời hạn không hợp lệ.",
+    "invalid_share_target": "Chỉ chia sẻ được cho tài khoản đang hoạt động.",
+    "cannot_share_with_owner": "Chủ sở hữu đã có toàn quyền."
   },
   "mfa": {
     "title": "Xác thực 2 lớp",
@@ -238,7 +249,8 @@
   },
   "visibility": {
     "private": "Riêng tư",
-    "public": "Công khai"
+    "public": "Công khai",
+    "publicV": "Công khai (v{{version}})"
   },
   "scripts": {
     "title": "Script",
@@ -254,7 +266,11 @@
     "sortName": "Tên A–Z",
     "noResults": "Không tìm thấy script phù hợp.",
     "empty": "Chưa có script nào. Hãy tạo script đầu tiên.",
-    "updated": "cập nhật"
+    "updated": "cập nhật",
+    "scope": "Phạm vi",
+    "scopeAll": "Tất cả",
+    "scopeMine": "Của tôi",
+    "scopeShared": "Được chia sẻ"
   },
   "editor": {
     "newTitle": "Tạo script",
@@ -327,5 +343,115 @@
     "url_credentials": "Mật khẩu trong URL",
     "powershell_plaintext_securestring": "Mật khẩu dạng chữ trong ConvertTo-SecureString",
     "hardcoded_password": "Mật khẩu/khóa ghi thẳng trong script"
+  },
+  "oneliner": {
+    "title": "Lệnh chạy nhanh",
+    "access": "Cách truy cập",
+    "auth": {
+      "none": "Công khai",
+      "token": "API token"
+    },
+    "latest": "Luôn lấy bản mới nhất",
+    "latestWarning": "Lệnh “latest” sẽ chạy bất kỳ phiên bản nào được phát hành sau này. Chỉ dùng khi bạn tin tưởng mọi thay đổi trong tương lai.",
+    "pinned": "Lệnh ghim phiên bản v{{version}}: nội dung không thể bị thay đổi sau khi bạn đã kiểm tra.",
+    "tokenHint": "Đặt token vào biến môi trường SR_TOKEN trước (bash: export SR_TOKEN=…, PowerShell: $env:SR_TOKEN=\"…\"). Không dán token thẳng vào lệnh.",
+    "kind": {
+      "run": "Chạy ngay",
+      "run-wget": "Chạy ngay (wget)",
+      "verify": "Kiểm tra SHA-256 rồi chạy (khuyên dùng)",
+      "verify-ps": "Kiểm tra SHA-256 rồi chạy (PowerShell)",
+      "download": "Tải về, xem, rồi chạy",
+      "args": "Chạy kèm tham số"
+    },
+    "verifyNeedsPin": "Lệnh kiểm tra SHA-256 chỉ có khi ghim phiên bản.",
+    "copyUrl": "Copy raw URL",
+    "trust": "Chỉ chạy script từ nguồn bạn tin cậy. Hãy đọc nội dung trước khi chạy."
+  },
+  "sharing": {
+    "title": "Chia sẻ & công khai",
+    "visibility": "Chế độ hiển thị",
+    "isPublic": "Đang công khai phiên bản v{{version}}.",
+    "isPrivate": "Riêng tư: chỉ bạn, admin và người được chia sẻ.",
+    "pending": "Đang chờ admin duyệt v{{version}} ({{kind}}).",
+    "publicDisabled": "Quản trị viên đang tắt script công khai.",
+    "requestPublish": "Yêu cầu công khai",
+    "requestUpdate": "Yêu cầu công khai v{{version}}",
+    "cancelRequest": "Hủy yêu cầu",
+    "unpublish": "Chuyển về riêng tư",
+    "confirmUnpublish": "Ngừng công khai script này? Lệnh one-liner công khai sẽ ngừng hoạt động ngay.",
+    "approvalHint": "Công khai hoặc cập nhật bản công khai cần một admin khác duyệt. Trong lúc chờ, bản đã duyệt trước đó vẫn được phục vụ.",
+    "people": "Người được chia sẻ",
+    "permission": "Quyền",
+    "perm": {
+      "view": "Xem",
+      "edit": "Sửa"
+    },
+    "nobody": "Chưa chia sẻ cho ai.",
+    "findUser": "Tìm người dùng (tên hoặc email)…",
+    "add": "Chia sẻ",
+    "links": "Link chia sẻ",
+    "linkOnce": "Link chỉ hiển thị một lần. Hãy sao chép ngay:",
+    "webLink": "Trang xem",
+    "rawLink": "Raw",
+    "linkLabel": "Ghi chú (vd. cho đối tác X)",
+    "linkDays": "Số ngày (≤{{max}})",
+    "createLink": "Tạo link",
+    "revoked": "đã thu hồi",
+    "expired": "hết hạn",
+    "linkStats": "{{count}} lượt · hết hạn {{expires}}",
+    "revoke": "Thu hồi"
+  },
+  "approval": {
+    "title": "Duyệt script công khai",
+    "kind": {
+      "publish": "công khai lần đầu",
+      "update": "cập nhật"
+    },
+    "status": {
+      "pending": "Chờ duyệt",
+      "approved": "Đã duyệt",
+      "rejected": "Bị từ chối",
+      "cancelled": "Đã hủy",
+      "superseded": "Bị thay thế",
+      "all": "Tất cả"
+    },
+    "empty": "Không có yêu cầu nào.",
+    "hide": "Ẩn",
+    "showDiff": "Xem thay đổi so với v{{from}} đang công khai",
+    "showContent": "Xem nội dung",
+    "approve": "Duyệt",
+    "reject": "Từ chối",
+    "note": "Ghi chú khi từ chối",
+    "rule": "Người duyệt phải là admin khác người yêu cầu và người viết phiên bản này."
+  },
+  "settings": {
+    "title": "Cài đặt hệ thống",
+    "public": "Cho phép script công khai",
+    "publicHint": "Tắt: mọi raw URL công khai và trang công khai ngừng hoạt động ngay (share link và API token vẫn dùng được).",
+    "mfa": "Bắt buộc 2FA cho mọi người dùng",
+    "mfaHint": "Người dùng chưa có 2FA sẽ bị đăng xuất và phải thiết lập ở lần đăng nhập tới.",
+    "retention": "Số phiên bản giữ lại mỗi script",
+    "retentionHint": "Phiên bản cũ hơn sẽ bị xóa nếu chưa từng công khai. 0 = giữ tất cả.",
+    "testEmail": "Gửi email thử tới",
+    "send": "Gửi",
+    "emailSent": "Đã gửi email thử tới {{to}}."
+  },
+  "tokens": {
+    "title": "API token",
+    "hint": "Dùng cho curl/irm với script riêng tư và cho công cụ dòng lệnh. Token chỉ có quyền của bạn, không bao giờ có quyền sudo.",
+    "once": "Token chỉ hiển thị một lần. Hãy lưu vào trình quản lý mật khẩu:",
+    "usage": "Dùng: export SR_TOKEN=… rồi chạy lệnh có Authorization: Bearer $SR_TOKEN.",
+    "name": "Tên gợi nhớ",
+    "days": "Hạn (ngày, ≤{{max}})",
+    "create": "Tạo token",
+    "write": "Cho phép tạo/sửa script (scripts:write)",
+    "expires": "hết hạn",
+    "lastUsed": "dùng gần nhất"
+  },
+  "public": {
+    "title": "Script công khai",
+    "search": "Tìm theo tên hoặc tag…",
+    "empty": "Chưa có script công khai.",
+    "sharedNotice": "Bạn đang xem script qua link chia sẻ."
   }
 }

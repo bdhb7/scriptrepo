@@ -6,7 +6,10 @@
     "scripts": "Scripts",
     "users": "Users",
     "audit": "Audit log",
-    "logout": "Sign out"
+    "logout": "Sign out",
+    "public": "Public",
+    "approvals": "Approvals",
+    "settings": "Settings"
   },
   "theme": {
     "light": "Light",
@@ -128,7 +131,15 @@
     "bom_not_allowed": "A BOM is only allowed for PowerShell.",
     "secrets_in_public_script": "Public scripts cannot contain secrets.",
     "invalid_transfer_target": "The recipient must be an active account.",
-    "scripts_need_transfer": "This user still owns {{count}} scripts. Pick a recipient before deleting."
+    "scripts_need_transfer": "This user still owns {{count}} scripts. Pick a recipient before deleting.",
+    "insufficient_scope": "The token lacks the required scope.",
+    "public_disabled": "Public scripts are disabled.",
+    "already_public": "This version is already public.",
+    "self_approval_forbidden": "You cannot approve your own request or a version you wrote.",
+    "not_pending": "This request was already handled.",
+    "invalid_expiry": "Invalid expiry.",
+    "invalid_share_target": "You can only share with active accounts.",
+    "cannot_share_with_owner": "The owner already has full access."
   },
   "mfa": {
     "title": "Two-factor authentication",
@@ -238,7 +249,8 @@
   },
   "visibility": {
     "private": "Private",
-    "public": "Public"
+    "public": "Public",
+    "publicV": "Public (v{{version}})"
   },
   "scripts": {
     "title": "Scripts",
@@ -254,7 +266,11 @@
     "sortName": "Name A–Z",
     "noResults": "No matching scripts.",
     "empty": "No scripts yet. Create the first one.",
-    "updated": "updated"
+    "updated": "updated",
+    "scope": "Scope",
+    "scopeAll": "All",
+    "scopeMine": "Mine",
+    "scopeShared": "Shared with me"
   },
   "editor": {
     "newTitle": "New script",
@@ -327,5 +343,115 @@
     "url_credentials": "Password in URL",
     "powershell_plaintext_securestring": "Plain-text password in ConvertTo-SecureString",
     "hardcoded_password": "Hard-coded password/key"
+  },
+  "oneliner": {
+    "title": "Run commands",
+    "access": "Access",
+    "auth": {
+      "none": "Public",
+      "token": "API token"
+    },
+    "latest": "Always use latest",
+    "latestWarning": "A “latest” command runs whatever version is published in the future. Only use it if you trust all future changes.",
+    "pinned": "Pinned to v{{version}}: the content cannot change after you reviewed it.",
+    "tokenHint": "Put your token in the SR_TOKEN environment variable first (bash: export SR_TOKEN=…, PowerShell: $env:SR_TOKEN=\"…\"). Never paste the token into the command.",
+    "kind": {
+      "run": "Run now",
+      "run-wget": "Run now (wget)",
+      "verify": "Verify SHA-256, then run (recommended)",
+      "verify-ps": "Verify SHA-256, then run (PowerShell)",
+      "download": "Download, review, then run",
+      "args": "Run with arguments"
+    },
+    "verifyNeedsPin": "SHA-256 verified commands require a pinned version.",
+    "copyUrl": "Copy raw URL",
+    "trust": "Only run scripts from sources you trust. Read the content before running it."
+  },
+  "sharing": {
+    "title": "Sharing & visibility",
+    "visibility": "Visibility",
+    "isPublic": "Public version: v{{version}}.",
+    "isPrivate": "Private: you, admins and people it is shared with.",
+    "pending": "Waiting for an admin to approve v{{version}} ({{kind}}).",
+    "publicDisabled": "An administrator has disabled public scripts.",
+    "requestPublish": "Request publication",
+    "requestUpdate": "Request publication of v{{version}}",
+    "cancelRequest": "Cancel request",
+    "unpublish": "Make private",
+    "confirmUnpublish": "Stop publishing this script? Public one-liners stop working immediately.",
+    "approvalHint": "Publishing, or updating a public script, needs another admin's approval. Meanwhile the previously approved version keeps being served.",
+    "people": "People",
+    "permission": "Permission",
+    "perm": {
+      "view": "View",
+      "edit": "Edit"
+    },
+    "nobody": "Not shared with anyone.",
+    "findUser": "Find a user (name or email)…",
+    "add": "Share",
+    "links": "Share links",
+    "linkOnce": "The link is shown only once. Copy it now:",
+    "webLink": "Web page",
+    "rawLink": "Raw",
+    "linkLabel": "Note (e.g. for vendor X)",
+    "linkDays": "Days (≤{{max}})",
+    "createLink": "Create link",
+    "revoked": "revoked",
+    "expired": "expired",
+    "linkStats": "{{count}} uses · expires {{expires}}",
+    "revoke": "Revoke"
+  },
+  "approval": {
+    "title": "Public script approvals",
+    "kind": {
+      "publish": "first publication",
+      "update": "update"
+    },
+    "status": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "cancelled": "Cancelled",
+      "superseded": "Superseded",
+      "all": "All"
+    },
+    "empty": "No requests.",
+    "hide": "Hide",
+    "showDiff": "Show changes against public v{{from}}",
+    "showContent": "Show content",
+    "approve": "Approve",
+    "reject": "Reject",
+    "note": "Note when rejecting",
+    "rule": "The approver must be an admin other than the requester and the author of this version."
+  },
+  "settings": {
+    "title": "System settings",
+    "public": "Allow public scripts",
+    "publicHint": "Off: every public raw URL and public page stops working immediately (share links and API tokens keep working).",
+    "mfa": "Require 2FA for every user",
+    "mfaHint": "Users without 2FA are signed out and must set it up at their next sign-in.",
+    "retention": "Versions kept per script",
+    "retentionHint": "Older versions are deleted unless they were ever public. 0 = keep all.",
+    "testEmail": "Send a test email to",
+    "send": "Send",
+    "emailSent": "Test email sent to {{to}}."
+  },
+  "tokens": {
+    "title": "API tokens",
+    "hint": "For curl/irm with private scripts and for command-line tools. A token has your permissions, never sudo.",
+    "once": "The token is shown only once. Store it in a password manager:",
+    "usage": "Use: export SR_TOKEN=… then run commands with Authorization: Bearer $SR_TOKEN.",
+    "name": "Name",
+    "days": "Expires in (days, ≤{{max}})",
+    "create": "Create token",
+    "write": "Allow creating/editing scripts (scripts:write)",
+    "expires": "expires",
+    "lastUsed": "last used"
+  },
+  "public": {
+    "title": "Public scripts",
+    "search": "Search by name or tag…",
+    "empty": "No public scripts yet.",
+    "sharedNotice": "You are viewing this script through a share link."
   }
 }

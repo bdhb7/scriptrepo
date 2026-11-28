@@ -42,6 +42,8 @@ class Script(UUIDPk, Timestamps, Base):
     visibility: Mapped[str] = mapped_column(String(16), default="private")
     bom: Mapped[bool] = mapped_column(Boolean, default=False)
     current_version: Mapped[int] = mapped_column(Integer)
+    # Latest approved version, served publicly. None = not public.
+    public_version: Mapped[int | None] = mapped_column(Integer)
     search_name: Mapped[str] = mapped_column(String(400), default="")
     search_tsv: Mapped[Any] = mapped_column(TSVECTOR)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -85,4 +87,9 @@ class ScriptVersion(UUIDPk, Base):
         DateTime(timezone=True), server_default=func.now(), default=utcnow
     )
 
-    author: Mapped[User | None] = relationship(lazy="joined")
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    approved_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+
+    author: Mapped[User | None] = relationship(lazy="joined", foreign_keys=[created_by])

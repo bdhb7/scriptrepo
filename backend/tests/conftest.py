@@ -1,6 +1,7 @@
 """Integration test fixtures. Runs against a real PostgreSQL (scriptrepo_test) using the
 same least-privilege roles as production: migrations as sr_migrator, the app as sr_app."""
 
+import contextlib
 import os
 import re
 from collections.abc import Iterator
@@ -209,3 +210,52 @@ def invite_token_for(email: str) -> str:
     match = re.search(r"#token=([A-Za-z0-9_-]+)", body)
     assert match, body
     return match.group(1)
+
+
+# --- raw endpoint (runs as the least-privilege sr_raw role) ---------------------------
+
+
+def _reset_engines() -> None:
+    from app.db import _sessionmaker, get_engine
+
+    get_engine().dispose()
+    get_engine.cache_clear()
+    _sessionmaker.cache_clear()
+    get_settings.cache_clear()
+
+
+@contextlib.contextmanager
+def raw_role():
+    """Run code with DATABASE_URL pointing at the sr_raw role, like the raw container."""
+    original = os.environ["DATABASE_URL"]
+    os.environ["DATABASE_URL"] = os.environ["RAW_TEST_DATABASE_URL"]
+    _reset_engines()
+    try:
+        yield
+    finally:
+        os.environ["DATABASE_URL"] = original
+        _reset_engines()
+
+
+class RawClient:
+    def __init__(self, client: TestClient):
+        self.client = client
+
+    def get(self, path: str, **kw: Any):
+        with raw_role():
+            return self.client.get(path, **kw)
+
+
+@pytest.fixture
+def raw() -> Iterator[RawClient]:
+    from app.raw import create_app
+
+    with TestClient(create_app(), base_url="https://raw.testserver",
+                    client=("198.51.100.7", 40000)) as c:
+        yield RawClient(c)
+
+
+def make_token(api: Api, scopes: tuple[str, ...] = ("scripts:read",), days: int = 30) -> str:
+    r = api.post("/api/account/tokens", json={"name": "t", "scopes": list(scopes), "days": days})
+    assert r.status_code == 201, r.text
+    return r.json()["token"]

@@ -14,11 +14,20 @@ from app.config import get_settings
 from app.email.sender import enqueue
 from app.models import User, UserSession
 from app.models.base import utcnow
-from app.schemas import ChangePasswordIn, EmailChangeIn, MeOut, ProfileIn, SessionOut
+from app.schemas import (
+    ApiTokenCreatedOut,
+    ApiTokenIn,
+    ApiTokenOut,
+    ChangePasswordIn,
+    EmailChangeIn,
+    MeOut,
+    ProfileIn,
+    SessionOut,
+)
 from app.security.passwords import new_password_errors, set_password, verify_password
 from app.security.sessions import grant_sudo, revoke_session, revoke_user_sessions
-from app.services import alerts, audit
-from app.services.users import invalidate_tokens, issue_token
+from app.services import alerts, api_tokens, audit
+from app.services.users import InvariantError, invalidate_tokens, issue_token
 
 router = APIRouter(prefix="/api/account", tags=["account"])
 
@@ -149,3 +158,43 @@ def revoke_others(request: Request, db: DB, sess: CurrentSession) -> dict[str, i
                  meta={"count": n})
     db.commit()
     return {"revoked": n}
+
+
+# --- personal API tokens -----------------------------------------------------------
+
+
+@router.get("/tokens")
+def list_tokens(db: DB, sess: CurrentSession) -> list[ApiTokenOut]:
+    return [ApiTokenOut.model_validate(t) for t in api_tokens.list_for(db, sess.user)]
+
+
+@router.post("/tokens", status_code=201)
+def create_token(
+    body: ApiTokenIn, request: Request, db: DB, sess: SudoSession
+) -> ApiTokenCreatedOut:
+    user = sess.user
+    ratelimits.enforce(f"api-token:{user.id}", 10, 3600)
+    try:
+        row, token = api_tokens.create(db, user, name=body.name, scopes=list(body.scopes),
+                                       days=body.days)
+    except InvariantError as exc:
+        raise ApiError(422, exc.code) from exc
+    audit.record(db, "api_token.created", actor=user, request=request,
+                 target_type="api_token", target_id=row.id,
+                 meta={"name": row.name, "prefix": row.prefix, "scopes": row.scopes,
+                       "expires_at": row.expires_at.isoformat()})
+    alerts.notify_user(db, user, "api_token_created", request, token_name=row.name,
+                       prefix=row.prefix, scopes=", ".join(row.scopes),
+                       expires=row.expires_at.date().isoformat())
+    db.commit()
+    return ApiTokenCreatedOut(**ApiTokenOut.model_validate(row).model_dump(), token=token)
+
+
+@router.delete("/tokens/{token_id}", status_code=204)
+def revoke_token(token_id: uuid.UUID, request: Request, db: DB, sess: CurrentSession) -> None:
+    row = api_tokens.revoke(db, sess.user, token_id)
+    if row is None:
+        raise ApiError(404, "not_found")
+    audit.record(db, "api_token.revoked", actor=sess.user, request=request,
+                 target_type="api_token", target_id=row.id, meta={"prefix": row.prefix})
+    db.commit()

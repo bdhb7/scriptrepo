@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.email.sender import enqueue
-from app.models import User, UserToken, WebAuthnCredential
+from app.models import ApiToken, User, UserToken, WebAuthnCredential
 from app.models.base import utcnow
 from app.security.sessions import revoke_user_sessions
 from app.security.tokens import hash_token, new_token
@@ -141,7 +141,14 @@ def disable_user(db: Session, user: User) -> None:
     ensure_admin_removable(db, user)
     user.status = "disabled"
     revoke_user_sessions(db, user.id, "user_disabled")
-    # API tokens are revoked here too once they exist (phase d).
+    revoke_api_tokens(db, user.id)
+
+
+def revoke_api_tokens(db: Session, user_id: uuid.UUID) -> int:
+    return db.execute(
+        update(ApiToken).where(ApiToken.user_id == user_id, ApiToken.revoked_at.is_(None))
+        .values(revoked_at=utcnow())
+    ).rowcount
 
 
 def change_role(db: Session, user: User, role: str) -> None:

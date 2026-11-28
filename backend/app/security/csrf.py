@@ -62,6 +62,11 @@ class CSRFMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         s = get_settings()
+        # API-token clients (CLI, CI) send no cookies, so there is nothing to forge.
+        # If a session cookie is present the request is treated as a browser request.
+        auth = request.headers.get("authorization", "")
+        if auth[:7].lower() == "bearer " and not request.cookies.get(s.session_cookie_name):
+            return await call_next(request)
         origin = request.headers.get("origin")
         if origin is not None and origin != s.public_origin:
             return _forbidden("csrf_origin")

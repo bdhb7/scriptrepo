@@ -210,6 +210,36 @@ TEMPLATES: dict[str, dict[str, tuple[str, str]]] = {
             "See the audit log for details.\n",
         ),
     },
+    "approval_decided": {
+        "vi": (
+            "ScriptRepo: yêu cầu công khai \"$script\" $decision_vi",
+            "Xin chào $name,\n\n"
+            "Yêu cầu công khai phiên bản v$version của script \"$script\" đã $decision_vi "
+            "bởi $actor lúc $time.\n$note\n",
+        ),
+        "en": (
+            "ScriptRepo: public request for \"$script\" $decision_en",
+            "Hello $name,\n\n"
+            "The request to publish version v$version of \"$script\" was $decision_en "
+            "by $actor at $time.\n$note\n",
+        ),
+    },
+    "api_token_created": {
+        "vi": (
+            "ScriptRepo: API token mới được tạo",
+            "Xin chào $name,\n\n"
+            "Một API token mới (\"$token_name\", $prefix…, quyền $scopes, hết hạn $expires) "
+            "vừa được tạo cho tài khoản của bạn lúc $time (IP $ip).\n\n"
+            "Nếu không phải bạn, hãy thu hồi token trong trang Bảo mật và đổi mật khẩu ngay.\n",
+        ),
+        "en": (
+            "ScriptRepo: new API token created",
+            "Hello $name,\n\n"
+            "A new API token (\"$token_name\", $prefix…, scopes $scopes, expires $expires) "
+            "was created for your account at $time (IP $ip).\n\n"
+            "If this was not you, revoke it on the Security page and change your password.\n",
+        ),
+    },
 }
 
 

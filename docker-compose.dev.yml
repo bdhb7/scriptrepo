@@ -10,6 +10,7 @@
 #   DEV_BIND=100.64.0.10                         # interface the SPA port listens on
 #   DEV_PUBLIC_BASE_URL=http://100.64.0.10:5173  # the exact URL typed in the browser (CSRF origin)
 #   DEV_COOKIE_SECURE=false                        # browsers drop Secure cookies on non-localhost HTTP
+#   DEV_RAW_BASE_URL=http://100.64.0.10:8001     # raw endpoint as seen by curl/irm clients
 # Then: docker compose -f docker-compose.dev.yml up -d --force-recreate app worker frontend
 # Plain HTTP sends the session cookie unencrypted; passkeys and clipboard need HTTPS.
 
@@ -20,7 +21,7 @@ x-backend-env: &backend-env
   DATABASE_URL: postgresql+psycopg://sr_app:dev-app-pw@db:5432/scriptrepo
   MIGRATOR_DATABASE_URL: postgresql+psycopg://sr_migrator:dev-migrator-pw@db:5432/scriptrepo
   PUBLIC_BASE_URL: ${DEV_PUBLIC_BASE_URL:-http://localhost:5173}
-  RAW_BASE_URL: http://localhost:8001
+  RAW_BASE_URL: ${DEV_RAW_BASE_URL:-http://localhost:8001}
   # Browsers treat http://localhost as a secure context, so Secure/__Host- cookies work.
   COOKIE_SECURE: ${DEV_COOKIE_SECURE:-true}
   TRUSTED_PROXIES: 172.16.0.0/12
@@ -63,6 +64,23 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
 
+  # Raw script endpoint (RAW_BASE_URL). Own process, least-privilege sr_raw DB role,
+  # no cookies. Exposed directly (no proxy), so X-Forwarded-For is not trusted here.
+  raw:
+    build: { context: ./backend, target: dev }
+    command: uvicorn app.raw:create_app --factory --host 0.0.0.0 --port 8001 --reload --no-proxy-headers --no-server-header
+    environment:
+      <<: *backend-env
+      DATABASE_URL: postgresql+psycopg://sr_raw:dev-raw-pw@db:5432/scriptrepo
+      MIGRATOR_DATABASE_URL: ""
+      TRUSTED_PROXIES: ""
+    volumes:
+      - ./backend:/app
+    depends_on:
+      app: { condition: service_started }
+    ports:
+      - "${DEV_BIND:-127.0.0.1}:8001:8001"
+
   worker:
     build: { context: ./backend, target: dev }
     command: python -m app.worker
@@ -98,6 +116,8 @@ services:
       DATABASE_URL: postgresql+psycopg://sr_app:dev-app-pw@db:5432/scriptrepo_test
       MIGRATOR_DATABASE_URL: postgresql+psycopg://sr_migrator:dev-migrator-pw@db:5432/scriptrepo_test
       PUBLIC_BASE_URL: https://testserver
+      RAW_BASE_URL: https://raw.testserver
+      RAW_TEST_DATABASE_URL: postgresql+psycopg://sr_raw:dev-raw-pw@db:5432/scriptrepo_test
       COOKIE_SECURE: "true" # tests assert the production cookie flags, whatever .env says
     volumes:
       - ./backend:/app

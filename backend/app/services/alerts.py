@@ -4,21 +4,28 @@ import uuid
 from datetime import UTC
 
 from fastapi import Request
+from sqlalchemy import insert as sa_insert
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.email.sender import enqueue
-from app.models import KnownDevice, User
+from app.email.templates import render
+from app.models import EmailOutbox, KnownDevice, User
 from app.models.base import utcnow
 from app.security.client_ip import client_ip
 from app.security.crypto import keyed_hash
+from app.services import webhooks
 
 ADMIN_EVENTS = {
     "admin_created": {"vi": "tạo quản trị viên mới", "en": "new administrator"},
     "mfa_disabled": {"vi": "2FA bị tắt", "en": "2FA removed"},
     "login_lockout": {"vi": "đăng nhập sai nhiều lần", "en": "repeated login failures"},
     "emergency_lock": {"vi": "tài khoản bị khóa khẩn cấp", "en": "emergency account lock"},
+    "approval_needed": {"vi": "script chờ duyệt công khai",
+                        "en": "script awaiting public approval"},
+    "public_changed": {"vi": "script công khai thay đổi", "en": "public script changed"},
+    "raw_anomaly": {"vi": "truy cập raw bất thường", "en": "anomalous raw endpoint access"},
 }
 
 
@@ -55,15 +62,26 @@ def notify_user(
 def notify_admins(
     db: Session, event: str, details: str, *, exclude: User | None = None
 ) -> None:
-    admins = db.scalars(
-        select(User).where(User.role == "admin", User.status == "active")
+    """Email every active admin (in their language) and post to configured webhooks.
+
+    Selects only the columns it needs, and inserts without RETURNING, so the raw
+    endpoint's least-privilege role can raise alerts too."""
+    admins = db.execute(
+        select(User.id, User.email, User.locale)
+        .where(User.role == "admin", User.status == "active")
     ).all()
-    for admin in admins:
-        if exclude is not None and admin.id == exclude.id:
+    for admin_id, email, locale in admins:
+        if exclude is not None and admin_id == exclude.id:
             continue
-        label = ADMIN_EVENTS[event].get(admin.locale) or ADMIN_EVENTS[event]["vi"]
-        enqueue(db, admin.email, "admin_alert", admin.locale,
-                event=label, time=now_text(), details=details)
+        label = ADMIN_EVENTS[event].get(locale) or ADMIN_EVENTS[event]["vi"]
+        subject, body = render("admin_alert", locale, event=label, time=now_text(),
+                               details=details)
+        db.execute(sa_insert(EmailOutbox).values(
+            id=uuid.uuid4(), to_addr=email, subject=subject, body_text=body,
+            template="admin_alert", status="pending", attempts=0,
+            next_attempt_at=utcnow(), created_at=utcnow(), extra={},
+        ))
+    webhooks.enqueue(db, f"[ScriptRepo] {ADMIN_EVENTS[event]['en']}\n{details}")
 
 
 def record_device(db: Session, user: User, request: Request) -> bool:

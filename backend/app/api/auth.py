@@ -47,7 +47,12 @@ from app.security.sessions import (
     set_session_cookie,
 )
 from app.services import alerts, audit, mfa
-from app.services.users import find_valid_token, invalidate_tokens, issue_token
+from app.services.users import (
+    find_valid_token,
+    invalidate_tokens,
+    issue_token,
+    revoke_api_tokens,
+)
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -504,6 +509,7 @@ def emergency_lock(body: TokenIn, request: Request, db: DB) -> None:
     for purpose in ("emergency_lock", "email_change", "password_reset", "email_otp"):
         invalidate_tokens(db, user.id, purpose)
     revoke_user_sessions(db, user.id, "emergency_lock")
+    revoke_api_tokens(db, user.id)
     audit.record(db, "user.emergency_locked", actor_email=old_email, request=request,
                  target_type="user", target_id=user.id, meta={"email_restored": restored})
     alerts.notify_admins(
