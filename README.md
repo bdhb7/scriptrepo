@@ -22,6 +22,20 @@ docker compose -f docker-compose.dev.yml run --rm frontend sh -c "corepack enabl
 
 Mailpit (xem email dev): http://localhost:8025
 
+### Truy cập stack dev từ máy khác
+
+Tạo file `.env` ở thư mục gốc (đã gitignore), ví dụ dùng HTTP qua Tailscale:
+
+```bash
+DEV_BIND=100.64.0.10                         # IP mà cổng 5173 lắng nghe
+DEV_PUBLIC_BASE_URL=http://100.64.0.10:5173  # đúng URL gõ trên trình duyệt (dùng cho kiểm tra CSRF Origin)
+DEV_COOKIE_SECURE=false                        # trình duyệt bỏ cookie Secure khi dùng HTTP không phải localhost
+```
+
+Rồi chạy `docker compose -f docker-compose.dev.yml up -d --force-recreate app worker frontend`.
+Khi đó chỉ truy cập được qua đúng URL này, kể cả từ chính máy chủ. HTTP thường gửi cookie phiên
+không mã hóa; passkey cần HTTPS và tên miền. Mailpit vẫn chỉ mở trên localhost.
+
 ## Database roles
 
 | Role | Quyền |

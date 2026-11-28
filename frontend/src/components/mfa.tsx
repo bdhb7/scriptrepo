@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api, type EnrollResult } from "../api/client";
+import { copyText } from "../lib/clipboard";
 import { errorMessage } from "../lib/errors";
 import { createPasskey, webauthnSupported } from "../lib/webauthn";
 import { Alert, Button, Field } from "./ui";
@@ -193,7 +194,7 @@ export function RecoveryCodes({ codes, onClose }: { codes: string[]; onClose: ()
         ))}
       </ul>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="ghost" onClick={() => navigator.clipboard?.writeText(text)}>
+        <Button type="button" variant="ghost" onClick={() => copyText(text)}>
           {t("mfa.recovery.copy")}
         </Button>
         <Button type="button" variant="ghost" onClick={download}>

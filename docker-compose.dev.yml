@@ -5,6 +5,13 @@
 # Mailpit UI: http://localhost:8025   SPA: http://localhost:5173
 #
 # All passwords below are throw-away development values.
+#
+# Access from another machine: create ./.env (git-ignored), e.g. for plain HTTP over Tailscale:
+#   DEV_BIND=100.64.0.10                         # interface the SPA port listens on
+#   DEV_PUBLIC_BASE_URL=http://100.64.0.10:5173  # the exact URL typed in the browser (CSRF origin)
+#   DEV_COOKIE_SECURE=false                        # browsers drop Secure cookies on non-localhost HTTP
+# Then: docker compose -f docker-compose.dev.yml up -d --force-recreate app worker frontend
+# Plain HTTP sends the session cookie unencrypted; passkeys and clipboard need HTTPS.
 
 x-backend-env: &backend-env
   ENV: dev
@@ -12,10 +19,10 @@ x-backend-env: &backend-env
   SECRET_KEY: dev-only-secret-key-change-me-0123456789abcdef
   DATABASE_URL: postgresql+psycopg://sr_app:dev-app-pw@db:5432/scriptrepo
   MIGRATOR_DATABASE_URL: postgresql+psycopg://sr_migrator:dev-migrator-pw@db:5432/scriptrepo
-  PUBLIC_BASE_URL: http://localhost:5173
+  PUBLIC_BASE_URL: ${DEV_PUBLIC_BASE_URL:-http://localhost:5173}
   RAW_BASE_URL: http://localhost:8001
   # Browsers treat http://localhost as a secure context, so Secure/__Host- cookies work.
-  COOKIE_SECURE: "true"
+  COOKIE_SECURE: ${DEV_COOKIE_SECURE:-true}
   TRUSTED_PROXIES: 172.16.0.0/12
   SMTP_HOST: mailpit
   SMTP_PORT: "1025"
@@ -79,7 +86,7 @@ services:
       - ./frontend:/app
       - frontend-node-modules:/app/node_modules
     ports:
-      - "127.0.0.1:5173:5173"
+      - "${DEV_BIND:-127.0.0.1}:5173:5173"
     depends_on: [app]
 
   backend-test:
@@ -91,6 +98,7 @@ services:
       DATABASE_URL: postgresql+psycopg://sr_app:dev-app-pw@db:5432/scriptrepo_test
       MIGRATOR_DATABASE_URL: postgresql+psycopg://sr_migrator:dev-migrator-pw@db:5432/scriptrepo_test
       PUBLIC_BASE_URL: https://testserver
+      COOKIE_SECURE: "true" # tests assert the production cookie flags, whatever .env says
     volumes:
       - ./backend:/app
     depends_on:

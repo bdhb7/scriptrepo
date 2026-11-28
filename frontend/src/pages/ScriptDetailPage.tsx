@@ -15,6 +15,7 @@ import {
 import { CodeView } from "../components/CodeView";
 import { Markdown } from "../components/Markdown";
 import { Alert, Badge, Button } from "../components/ui";
+import { copyText } from "../lib/clipboard";
 import { errorMessage } from "../lib/errors";
 import { formatBytes, LANGUAGE_COLORS, LANGUAGE_LABELS, parseUnifiedDiff } from "../lib/scripts";
 
@@ -176,7 +177,7 @@ function VersionInfo({
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const copy = async () => {
-    await navigator.clipboard?.writeText(v.sha256);
+    if (!(await copyText(v.sha256))) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
