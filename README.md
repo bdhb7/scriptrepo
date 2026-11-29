@@ -4,6 +4,7 @@ Kho lưu trữ script tự host cho đội IT/sysadmin: quản lý Bash, PowerSh
 bất biến, quyền truy cập, quy trình duyệt public, và lệnh one-liner chạy ngay
 (`curl -fsSL … | bash`, `irm … | iex`) kèm kiểm tra SHA-256.
 
+- [Hướng dẫn sử dụng](#hướng-dẫn-sử-dụng) (đăng nhập, 2FA, script, one-liner, chia sẻ, admin)
 - [Kiến trúc](#kiến-trúc)
 - [Cài đặt production](#cài-đặt-production)
 - [Tên miền và HTTPS](#tên-miền-và-https)
@@ -468,6 +469,127 @@ chạy agent CrowdSec đọc cùng access log (collection `crowdsecurity/caddy`,
 - [ ] `SECURITY_TXT_EXPIRES` còn hạn; fail2ban hoặc CrowdSec đang chạy.
 - [ ] Theo dõi cập nhật: `git pull` + `docker compose build --pull && docker compose up -d`
       định kỳ (bản vá base image).
+
+## Hướng dẫn sử dụng
+
+Giao diện có tiếng Việt và tiếng Anh (nút **EN/VI** trên thanh menu) và chế độ sáng/tối (nút
+◐). Tên các nút dưới đây là tên trong giao diện tiếng Việt.
+
+### Đăng nhập lần đầu
+
+1. Mở link trong email mời (hoặc bấm **Đăng ký** ở trang đăng nhập nếu admin đã bật tự đăng
+   ký), đặt mật khẩu: tối thiểu 12 ký tự. Nên dùng một câu dài dễ nhớ thay vì chuỗi ký tự khó.
+2. Admin luôn phải bật 2FA; người dùng thường phải bật nếu admin bắt buộc. Khi đó trang
+   **Thiết lập 2FA** hiện ra ngay sau khi nhập mật khẩu.
+3. Sai mật khẩu 5 lần liên tiếp thì tài khoản bị tạm khóa 15 phút. Quên mật khẩu: bấm
+   **Quên mật khẩu?** ở trang đăng nhập.
+
+### Xác thực 2 lớp (2FA)
+
+Vào **Tài khoản** (góc phải menu) → **Xác thực 2 lớp**. Có ba cách, nên bật ít nhất hai:
+
+| Cách | Cách bật |
+|---|---|
+| **Ứng dụng xác thực** (Google/Microsoft Authenticator, Aegis…) | Bấm **Thiết lập ứng dụng xác thực**, quét mã QR, nhập mã 6 số để xác nhận. |
+| **Passkey / khóa bảo mật** (vân tay, Windows Hello, YubiKey…) | Bấm **Đăng ký passkey**. Cần HTTPS. An toàn nhất, không bị lừa nhập vào trang giả. |
+| **Mã qua email** | Kém an toàn nhất; admin không dùng được cách này. |
+
+Khi bật 2FA lần đầu, hệ thống cho **10 mã khôi phục**, chỉ hiển thị một lần. Hãy tải về hoặc
+cất vào trình quản lý mật khẩu: đó là cách đăng nhập duy nhất khi mất điện thoại (mỗi mã dùng
+1 lần). Mất cả thiết bị lẫn mã khôi phục thì nhờ admin **Reset 2FA**.
+
+Trang **Tài khoản** còn có: đổi tên hiển thị và ngôn ngữ email, đổi mật khẩu (đăng xuất mọi
+phiên khác), đổi email đăng nhập (xác nhận qua email mới; email cũ nhận link **khóa tài khoản
+khẩn cấp** nếu không phải bạn đổi), danh sách phiên đăng nhập (đăng xuất từng thiết bị), và
+API token.
+
+Các thao tác nhạy cảm (đổi mật khẩu, 2FA, tạo token, thao tác admin…) sẽ hỏi lại mật khẩu
+hoặc 2FA nếu lần xác thực gần nhất đã quá 10 phút.
+
+### Tạo và sửa script
+
+1. Trang **Script** → **Tạo script**.
+2. Điền **Tên** (slug trong URL tự sinh từ tên, có thể sửa), **Ngôn ngữ** (Bash, sh, Python,
+   PowerShell, Batch, khác), **Tag** (cách nhau bằng dấu phẩy), **Mô tả** (hỗ trợ Markdown).
+3. Dán nội dung vào ô **Nội dung script**. Kích thước tối đa 1 MiB. Ký tự xuống dòng được chuẩn
+   hóa theo ngôn ngữ (LF cho Bash/Python, CRLF cho PowerShell/Batch). Với PowerShell có thể
+   tick **Thêm BOM UTF-8** nếu máy đích còn dùng Windows PowerShell 5.1 và script có tiếng Việt.
+4. Ghi **Ghi chú phiên bản** (thay đổi gì) rồi lưu.
+
+Mỗi lần lưu tạo một **phiên bản mới bất biến** (v1, v2…): nội dung phiên bản cũ không bao giờ
+bị sửa. Tab **Lịch sử phiên bản** cho phép xem, so sánh (**So với bản trước** / **So với bản
+mới nhất**) và **Khôi phục** một bản cũ (thao tác này tạo phiên bản mới, không xóa lịch sử).
+
+Khi lưu, hệ thống quét các thông tin nhạy cảm (mật khẩu, AWS key, GitHub/Slack token, private
+key, chuỗi kết nối có mật khẩu…) và báo theo số dòng. Script riêng tư vẫn lưu được; script có
+cảnh báo **không thể công khai**. Hãy chuyển secret sang biến môi trường.
+
+Tìm kiếm ở trang **Script**: gõ từ khóa (tìm trong tên, tag, mô tả và nội dung, không phân biệt
+dấu tiếng Việt), lọc theo ngôn ngữ, tag, phạm vi (**Của tôi** / **Được chia sẻ**), xem dạng
+**Thẻ** hoặc **Bảng**.
+
+### Chạy script từ máy khác (one-liner)
+
+Trang chi tiết script có khung **Lệnh chạy nhanh**. Bấm biểu tượng copy cạnh lệnh muốn dùng:
+
+- **Chạy ngay**: `curl -fsSL https://<SR_RAW_DOMAIN>/r/<slug>@<phiên bản> | bash`
+  (PowerShell: `irm … | iex`).
+- **Kiểm tra SHA-256 rồi chạy** (khuyên dùng): tải về, so mã băm với bản bạn đã đọc, chỉ chạy
+  khi khớp.
+- **Tải về, xem, rồi chạy**, và **Chạy kèm tham số**.
+
+Lệnh mặc định **ghim phiên bản** (`@3`): ai sửa script sau này cũng không làm thay đổi thứ bạn
+chạy. Tick **Luôn lấy bản mới nhất** để bỏ `@phiên bản`; chỉ dùng khi bạn tin mọi thay đổi
+trong tương lai.
+
+Script **riêng tư** cần API token: chọn **Cách truy cập → API token**. Trên máy chạy lệnh, đặt
+token vào biến môi trường trước, không dán token thẳng vào lệnh:
+
+```bash
+export SR_TOKEN=sr_...          # bash
+$env:SR_TOKEN="sr_..."          # PowerShell
+```
+
+### API token
+
+**Tài khoản → API token** → đặt tên gợi nhớ, số ngày hiệu lực (tối đa 365) → **Tạo token**.
+Token chỉ hiển thị một lần; hãy lưu ngay. Mặc định token chỉ đọc được script; tick
+**scripts:write** nếu cần tạo/sửa script bằng công cụ dòng lệnh. Token có đúng quyền của bạn
+(không có quyền admin hay sudo), xem được lần dùng gần nhất, và thu hồi được bất cứ lúc nào.
+
+### Chia sẻ và công khai
+
+Khung **Chia sẻ & công khai** trên trang script (chủ sở hữu hoặc admin):
+
+- **Chia sẻ cho người dùng khác**: tìm theo tên/email, chọn quyền **Xem** hoặc **Sửa**.
+- **Link chia sẻ**: cho người không có tài khoản (đối tác, máy chủ tạm). Đặt ghi chú và số ngày
+  (mặc định 7, tối đa 90). Link chỉ hiển thị một lần, gồm link trang xem và link raw để chạy
+  bằng `curl`/`irm`. Xem được số lượt truy cập; **Thu hồi** để vô hiệu ngay.
+- **Công khai** (ai cũng chạy được, không cần đăng nhập): bấm **Yêu cầu công khai**. Một
+  **admin khác** (không phải người yêu cầu hay người viết phiên bản đó) phải duyệt. Mỗi lần muốn
+  công khai phiên bản mới cũng cần duyệt lại; trong lúc chờ, bản đã duyệt trước vẫn được phục
+  vụ. **Chuyển về riêng tư** có hiệu lực ngay. (Hệ thống chỉ có một admin: đặt
+  `ALLOW_SELF_APPROVAL=true` trong `.env` để admin tự duyệt.)
+
+Script công khai được liệt kê ở mục **Công khai** trên menu, xem được cả khi chưa đăng nhập.
+Chủ sở hữu hoặc admin có thể **Chuyển quyền sở hữu** script cho người khác trên trang script.
+
+### Dành cho admin
+
+- **Người dùng**: **Mời người dùng** (gửi email đặt mật khẩu, hết hạn sau 48 giờ), đổi vai trò
+  user/admin, **Khóa**/**Mở khóa**, **Gỡ khóa đăng nhập** (sau 5 lần sai), **Reset 2FA**,
+  **Xóa** (phải chuyển script của họ cho người khác trước). Hệ thống không cho xóa/hạ quyền
+  admin cuối cùng.
+- **Duyệt**: danh sách yêu cầu công khai. Xem nội dung hoặc thay đổi so với bản đang công khai,
+  rồi **Duyệt** hoặc **Từ chối** (kèm ghi chú). Người yêu cầu nhận email kết quả.
+- **Nhật ký**: mọi thao tác quan trọng (đăng nhập, đổi quyền, sửa script, duyệt…), lọc theo
+  hành động/người/thời gian, xuất CSV. Nhật ký chỉ ghi thêm và có chuỗi hash chống sửa.
+- **Cài đặt**: bật/tắt script công khai, bắt buộc 2FA cho mọi người, số phiên bản giữ lại mỗi
+  script, [tự đăng ký](#tự-đăng-ký), gửi email thử để kiểm tra SMTP.
+
+Admin nhận email cảnh báo khi: có admin mới, 2FA bị gỡ, đăng nhập sai nhiều lần, có tài khoản
+bị khóa khẩn cấp, có script chờ duyệt, script công khai thay đổi, raw endpoint bị dò bất thường,
+có người tự đăng ký.
 
 ## Phát triển
 
