@@ -35,7 +35,7 @@ x-backend-env: &backend-env
 
 services:
   db:
-    image: postgres:16.16-alpine
+    image: postgres:19.0-alpine
     environment:
       POSTGRES_PASSWORD: dev-superuser-pw
       MIGRATOR_DB_PASSWORD: dev-migrator-pw
