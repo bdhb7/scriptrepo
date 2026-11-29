@@ -14,11 +14,43 @@ export type OneLinerInput = {
   auth: Auth;
 };
 
+export type Shell = "sh" | "powershell" | "cmd";
+
 export type OneLiner = {
-  id: "run" | "run-wget" | "verify" | "download" | "args" | "verify-ps";
-  shell: "sh" | "powershell" | "cmd";
+  id:
+    | "run"
+    | "run-wget"
+    | "verify"
+    | "download"
+    | "args"
+    | "verify-ps"
+    | `token-${Shell}`;
+  shell: Shell;
   command: string;
 };
+
+// Sets SR_TOKEN for the current terminal by prompting for it, so the token is neither in
+// the copied command nor in the shell history. cmd.exe has no hidden input: it echoes.
+const TOKEN_SETUP: Record<Shell, string> = {
+  // POSIX (bash, zsh, dash): `read -s/-p` differ between shells, stty works everywhere.
+  sh: "printf 'SR_TOKEN: '; stty -echo 2>/dev/null; read -r SR_TOKEN; stty echo 2>/dev/null; echo; export SR_TOKEN",
+  // Windows PowerShell 5.1 and PowerShell 7 (Read-Host -MaskInput needs 7.1+).
+  powershell:
+    "$env:SR_TOKEN = [Net.NetworkCredential]::new('', (Read-Host 'SR_TOKEN' -AsSecureString)).Password",
+  cmd: "set /p SR_TOKEN=SR_TOKEN: ",
+};
+
+/** With token auth: one "set SR_TOKEN" line per shell used, placed before the commands. */
+function withTokenSetup(lines: OneLiner[], auth: Auth): OneLiner[] {
+  if (auth !== "token") return lines;
+  const shells = [...new Set(lines.map((l) => l.shell))];
+  const setup = shells.map((shell): OneLiner => ({
+    id: `token-${shell}`,
+    shell,
+    command: TOKEN_SETUP[shell],
+  }));
+  return [...setup, ...lines];
+}
 
 const EXT: Record<Language, string> = {
   bash: ".sh",
@@ -107,6 +139,10 @@ function batch(i: OneLinerInput): OneLiner[] {
 }
 
 export function oneLiners(i: OneLinerInput): OneLiner[] {
+  return withTokenSetup(baseLines(i), i.auth);
+}
+
+function baseLines(i: OneLinerInput): OneLiner[] {
   switch (i.language) {
     case "bash":
       return unix(i, "bash", "bash", "bash -s --");

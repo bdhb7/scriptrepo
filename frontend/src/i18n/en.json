@@ -380,14 +380,17 @@
     "latest": "Always use latest",
     "latestWarning": "A “latest” command runs whatever version is published in the future. Only use it if you trust all future changes.",
     "pinned": "Pinned to v{{version}}: the content cannot change after you reviewed it.",
-    "tokenHint": "Put your token in the SR_TOKEN environment variable first (bash: export SR_TOKEN=…, PowerShell: $env:SR_TOKEN=\"…\"). Never paste the token into the command.",
+    "tokenHint": "Needs an API token (create one under Account → API tokens). Run the “Set the token” line first and paste the token when asked, then run a command below in the same terminal window. The token is not part of any command, so it never lands in shell history.",
     "kind": {
       "run": "Run now",
       "run-wget": "Run now (wget)",
       "verify": "Verify SHA-256, then run (recommended)",
       "verify-ps": "Verify SHA-256, then run (PowerShell)",
       "download": "Download, review, then run",
-      "args": "Run with arguments"
+      "args": "Run with arguments",
+      "token-sh": "1. Set the token (Linux/macOS: bash, zsh, sh): paste it when asked, it is not shown",
+      "token-powershell": "1. Set the token (PowerShell): paste it when asked, it is not shown",
+      "token-cmd": "1. Set the token (cmd): paste it when asked"
     },
     "verifyNeedsPin": "SHA-256 verified commands require a pinned version.",
     "copyUrl": "Copy raw URL",

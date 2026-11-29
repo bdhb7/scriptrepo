@@ -65,4 +65,29 @@ describe("oneLiners", () => {
     const l = oneLiners({ ...base, language: "bash", url: "https://raw.example/r/x?t=it's" });
     expect(cmd(l, "run")).toBe(`curl -fsSL 'https://raw.example/r/x?t=it'\\''s' | bash`);
   });
+
+  it("token mode starts with a prompt that sets SR_TOKEN for each shell used", () => {
+    const ids = (l: ReturnType<typeof oneLiners>) => l.map((x) => x.id);
+    const bash = oneLiners({ ...base, language: "bash", url, auth: "token" });
+    expect(bash[0].id).toBe("token-sh");
+    expect(bash[0].command).toBe(
+      "printf 'SR_TOKEN: '; stty -echo 2>/dev/null; read -r SR_TOKEN; stty echo 2>/dev/null; echo; export SR_TOKEN",
+    );
+    expect(ids(bash).filter((i) => i.startsWith("token-"))).toEqual(["token-sh"]);
+
+    const ps = oneLiners({ ...base, language: "powershell", url, auth: "token" });
+    expect(ps[0]).toEqual({
+      id: "token-powershell",
+      shell: "powershell",
+      command: "$env:SR_TOKEN = [Net.NetworkCredential]::new('', (Read-Host 'SR_TOKEN' -AsSecureString)).Password",
+    });
+
+    // Batch offers a cmd command and a PowerShell one: one setup line for each.
+    const bat = oneLiners({ ...base, language: "batch", url, auth: "token" });
+    expect(ids(bat)).toEqual(["token-cmd", "token-powershell", "download", "verify-ps"]);
+    expect(bat[0].command).toBe("set /p SR_TOKEN=SR_TOKEN: ");
+
+    // No secret in any setup line, and nothing extra without a token.
+    expect(oneLiners({ ...base, language: "bash", url }).some((l) => l.id.startsWith("token-"))).toBe(false);
+  });
 });

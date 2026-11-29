@@ -542,13 +542,27 @@ Lệnh mặc định **ghim phiên bản** (`@3`): ai sửa script sau này cũn
 chạy. Tick **Luôn lấy bản mới nhất** để bỏ `@phiên bản`; chỉ dùng khi bạn tin mọi thay đổi
 trong tương lai.
 
-Script **riêng tư** cần API token: chọn **Cách truy cập → API token**. Trên máy chạy lệnh, đặt
-token vào biến môi trường trước, không dán token thẳng vào lệnh:
+Script **riêng tư** cần [API token](#api-token): chọn **Cách truy cập → API token**. Dòng đầu
+tiên trong khung lúc đó là **Đặt token**, đúng cú pháp cho từng shell. Copy và chạy nó trước,
+dán token khi được hỏi, rồi chạy lệnh bên dưới **trong cùng cửa sổ terminal**:
 
 ```bash
-export SR_TOKEN=sr_...          # bash
-$env:SR_TOKEN="sr_..."          # PowerShell
+# Linux/macOS (bash, zsh, sh): token không hiện lên màn hình khi dán
+printf 'SR_TOKEN: '; stty -echo 2>/dev/null; read -r SR_TOKEN; stty echo 2>/dev/null; echo; export SR_TOKEN
 ```
+
+```powershell
+# PowerShell (Windows PowerShell 5.1 và PowerShell 7): token không hiện lên màn hình
+$env:SR_TOKEN = [Net.NetworkCredential]::new('', (Read-Host 'SR_TOKEN' -AsSecureString)).Password
+```
+
+```bat
+:: cmd (script Batch): cmd không có kiểu nhập ẩn, token sẽ hiện trên màn hình
+set /p SR_TOKEN=SR_TOKEN: 
+```
+
+Token không nằm trong lệnh nào nên không bị lưu vào lịch sử shell; biến mất khi đóng cửa sổ.
+Máy không có tài khoản thì dùng **link chia sẻ** (mục dưới): link raw đã chứa mã truy cập.
 
 ### API token
 

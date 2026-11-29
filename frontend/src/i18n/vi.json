@@ -380,14 +380,17 @@
     "latest": "Luôn lấy bản mới nhất",
     "latestWarning": "Lệnh “latest” sẽ chạy bất kỳ phiên bản nào được phát hành sau này. Chỉ dùng khi bạn tin tưởng mọi thay đổi trong tương lai.",
     "pinned": "Lệnh ghim phiên bản v{{version}}: nội dung không thể bị thay đổi sau khi bạn đã kiểm tra.",
-    "tokenHint": "Đặt token vào biến môi trường SR_TOKEN trước (bash: export SR_TOKEN=…, PowerShell: $env:SR_TOKEN=\"…\"). Không dán token thẳng vào lệnh.",
+    "tokenHint": "Cần API token (tạo ở Tài khoản → API token). Chạy dòng “Đặt token” trước rồi dán token khi được hỏi; sau đó chạy lệnh bên dưới trong cùng cửa sổ terminal. Token không nằm trong lệnh nên không bị lưu vào lịch sử shell.",
     "kind": {
       "run": "Chạy ngay",
       "run-wget": "Chạy ngay (wget)",
       "verify": "Kiểm tra SHA-256 rồi chạy (khuyên dùng)",
       "verify-ps": "Kiểm tra SHA-256 rồi chạy (PowerShell)",
       "download": "Tải về, xem, rồi chạy",
-      "args": "Chạy kèm tham số"
+      "args": "Chạy kèm tham số",
+      "token-sh": "1. Đặt token (Linux/macOS: bash, zsh, sh): dán token khi được hỏi, không hiện lên màn hình",
+      "token-powershell": "1. Đặt token (PowerShell): dán token khi được hỏi, không hiện lên màn hình",
+      "token-cmd": "1. Đặt token (cmd): dán token khi được hỏi"
     },
     "verifyNeedsPin": "Lệnh kiểm tra SHA-256 chỉ có khi ghim phiên bản.",
     "copyUrl": "Copy raw URL",

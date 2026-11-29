@@ -36,4 +36,13 @@ describe("OneLiners", () => {
     renderApp(<OneLiners {...props} modes={["token"]} />);
     expect(screen.getAllByText(/Authorization: Bearer \$SR_TOKEN/).length).toBeGreaterThan(0);
   });
+
+  it("token mode puts the copyable 'set SR_TOKEN' line first", async () => {
+    const writes = stubClipboard();
+    renderApp(<OneLiners {...props} modes={["token"]} />);
+    const buttons = screen.getAllByRole("button", { name: /^Sao chép:/ });
+    expect(buttons[0].getAttribute("aria-label")).toMatch(/Đặt token/);
+    await act(async () => fireEvent.click(buttons[0]));
+    expect(writes[0]).toMatch(/^printf 'SR_TOKEN: '; stty -echo/);
+  });
 });
