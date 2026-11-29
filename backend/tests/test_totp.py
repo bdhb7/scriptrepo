@@ -46,7 +46,7 @@ def test_malformed_codes(bad):
 
 def test_provisioning_uri():
     uri = totp.provisioning_uri("JBSWY3DPEHPK3PXP", "a@example.com", "ScriptRepo")
-    assert uri.startswith("otpauth://totp/ScriptRepo%3Aa%40example.com?")
+    assert uri.startswith("otpauth://totp/ScriptRepo:a@example.com?")
     assert "secret=JBSWY3DPEHPK3PXP" in uri and "issuer=ScriptRepo" in uri
 
 

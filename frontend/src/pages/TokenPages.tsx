@@ -15,7 +15,7 @@ function Done({ children }: { children: ReactNode }) {
   return (
     <Card>
       <Alert kind="ok">{children}</Alert>
-      <Link to="/login" className="mt-4 block text-indigo-600 hover:underline">
+      <Link to="/login" className="mt-4 block link">
         {t("login.submit")}
       </Link>
     </Card>

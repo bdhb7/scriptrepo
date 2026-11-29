@@ -119,7 +119,7 @@ export function AdminAuditPage() {
         <input type="date" aria-label={t("audit.until")} value={filters.until} onChange={(e) => set("until", e.target.value)} className={input} />
       </div>
       {JSON.stringify(filters) !== JSON.stringify(EMPTY) && (
-        <button className="text-sm text-indigo-600 hover:underline" onClick={() => setFilters(EMPTY)}>
+        <button className="text-sm link" onClick={() => setFilters(EMPTY)}>
           {t("audit.clear")}
         </button>
       )}

@@ -37,6 +37,68 @@ export function useCopy() {
   };
 }
 
+/** Icon-only copy button; shows a check mark for a moment after a successful copy. */
+export function CopyButton({
+  text,
+  label,
+  tone = "plain",
+  className = "",
+}: {
+  text: string;
+  /** Accessible name / tooltip, e.g. "Sao chép: curl | bash". */
+  label?: string;
+  /** "dark" for use next to the dark code blocks (one-liners). */
+  tone?: "plain" | "dark";
+  className?: string;
+}) {
+  const { t } = useTranslation();
+  const copy = useCopy();
+  const [done, setDone] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const name = label ?? t("script.copy");
+  const tones = {
+    plain:
+      "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100",
+    dark: "bg-zinc-900 text-zinc-300 hover:bg-zinc-700 hover:text-white",
+  }[tone];
+  return (
+    <button
+      type="button"
+      aria-label={name}
+      title={name}
+      onClick={async () => {
+        if (await copy(text)) {
+          setDone(true);
+          window.clearTimeout(timer.current);
+          timer.current = window.setTimeout(() => setDone(false), 1500);
+        }
+      }}
+      className={`inline-flex shrink-0 items-center justify-center rounded-md p-1.5 transition focus-visible:outline-2 focus-visible:outline-zinc-500 ${tones} ${className}`}
+    >
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        className="h-4 w-4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        {done ? (
+          <path d="M20 6 9 17l-5-5" />
+        ) : (
+          <>
+            <rect width="13" height="13" x="9" y="9" rx="2" />
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+          </>
+        )}
+      </svg>
+    </button>
+  );
+}
+
 // --- modal ---------------------------------------------------------------------------
 
 export function Modal({

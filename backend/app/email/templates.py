@@ -128,6 +128,39 @@ TEMPLATES: dict[str, dict[str, tuple[str, str]]] = {
             "It expires in $minutes minutes. Never share this code with anyone.\n",
         ),
     },
+    # Self-registration. The visitor-supplied display name is deliberately not included:
+    # anyone can start a sign-up for any address, so it would let them put text of their
+    # choosing into an email sent from this server.
+    "register_code": {
+        "vi": (
+            "ScriptRepo: mã xác nhận đăng ký",
+            "Mã xác nhận đăng ký tài khoản ScriptRepo của bạn là:\n\n    $code\n\n"
+            "Mã hết hạn sau $minutes phút. Không chia sẻ mã này với bất kỳ ai.\n\n"
+            "Nếu bạn không đăng ký, hãy bỏ qua email này: tài khoản sẽ không được tạo.\n",
+        ),
+        "en": (
+            "ScriptRepo: your sign-up code",
+            "Your ScriptRepo sign-up code is:\n\n    $code\n\n"
+            "It expires in $minutes minutes. Never share this code with anyone.\n\n"
+            "If you did not sign up, ignore this email: no account will be created.\n",
+        ),
+    },
+    "register_exists": {
+        "vi": (
+            "ScriptRepo: yêu cầu đăng ký",
+            "Có người vừa yêu cầu đăng ký ScriptRepo bằng địa chỉ này, nhưng địa chỉ này "
+            "đã có tài khoản nên không có tài khoản mới nào được tạo.\n\n"
+            "Nếu bạn quên mật khẩu, hãy đặt lại tại:\n\n$link\n\n"
+            "Nếu không phải bạn yêu cầu, hãy bỏ qua email này.\n",
+        ),
+        "en": (
+            "ScriptRepo: sign-up request",
+            "Someone asked to sign up for ScriptRepo with this address, but it already has an "
+            "account, so no new account was created.\n\n"
+            "If you forgot your password, reset it here:\n\n$link\n\n"
+            "If this was not you, ignore this email.\n",
+        ),
+    },
     "email_change_confirm": {
         "vi": (
             "ScriptRepo: xác nhận địa chỉ email mới",

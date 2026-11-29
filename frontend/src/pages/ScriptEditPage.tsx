@@ -28,7 +28,7 @@ const EMPTY: Form = {
   language: "bash",
   tags: "",
   bom: false,
-  content: "#!/usr/bin/env bash\nset -euo pipefail\n\n",
+  content: "",
   message: "",
 };
 

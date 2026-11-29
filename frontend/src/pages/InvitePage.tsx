@@ -46,7 +46,7 @@ export function InvitePage() {
     return (
       <Card>
         <Alert kind="ok">{t("invite.done")}</Alert>
-        <Link to="/login" className="mt-4 block text-indigo-600 hover:underline">
+        <Link to="/login" className="mt-4 block link">
           {t("login.submit")}
         </Link>
       </Card>

@@ -207,6 +207,7 @@ export type AppConfig = {
   public_base_url: string;
   raw_base_url: string;
   public_scripts_enabled: boolean;
+  self_registration_enabled: boolean;
   share_link_default_days: number;
   share_link_max_days: number;
   api_token_max_days: number;

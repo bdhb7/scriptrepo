@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     mfa_max_attempts: int = 5
     email_otp_ttl_minutes: int = 5
     email_otp_max_attempts: int = 5
+    registration_ttl_minutes: int = 15
     recovery_code_count: int = 10
     # WebAuthn relying party ID; defaults to the PUBLIC_BASE_URL host.
     webauthn_rp_id: str = ""

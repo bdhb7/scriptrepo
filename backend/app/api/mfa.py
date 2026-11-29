@@ -5,6 +5,7 @@ Enrolment is allowed from a full session in sudo mode, or from an `mfa_setup` se
 enrolment from an `mfa_setup` session upgrades it to a full session with a new ID.
 """
 
+import io
 import uuid
 
 import segno
@@ -81,7 +82,12 @@ def totp_setup(db: DB, sess: EnrollingSession) -> TotpSetupOut:
         raise ApiError(409, "already_enabled")
     secret, uri = mfa.begin_totp(sess.user)
     db.commit()
-    qr = segno.make(uri, error="m").svg_inline(scale=5, border=2)
+    # Standalone SVG with xmlns (svg_inline() omits it, and an <img> then renders nothing),
+    # white background so it scans in dark mode, and the standard 4-module quiet zone.
+    buf = io.BytesIO()
+    segno.make(uri, error="m").save(buf, kind="svg", scale=5, border=4, xmldecl=False,
+                                    light="#fff", dark="#000")
+    qr = buf.getvalue().decode()
     return TotpSetupOut(secret=secret, uri=uri, qr_svg=qr)
 
 

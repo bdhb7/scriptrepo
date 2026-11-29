@@ -396,6 +396,21 @@ trình tự:
 được **bỏ qua** (không chặn đổi mật khẩu). Ở mạng không có Internet hãy để `false`; các kiểm tra
 khác (độ dài ≥ 12, không chứa email, không trùng 5 mật khẩu gần nhất) vẫn áp dụng.
 
+### Tự đăng ký
+
+Mặc định **tắt**: tài khoản chỉ được tạo qua lời mời của admin. Bật ở **Quản trị → Cài đặt →
+Cho phép người dùng tự đăng ký**; trang đăng nhập sẽ có thêm link "Đăng ký".
+
+- Người đăng ký nhập email + tên, nhận **mã 6 chữ số** qua email (hết hạn sau 15 phút; sai
+  quá 5 lần là mã bị hủy), rồi đặt mật khẩu.
+  Tài khoản chỉ được tạo sau khi xác nhận mã, với vai trò người dùng thường.
+- Có thể giới hạn tên miền email (ví dụ chỉ `congty.vn`). Nên làm vậy nếu máy chủ mở ra Internet.
+- Phản hồi giống nhau dù email đã có tài khoản hay chưa (không lộ ai đang dùng hệ thống); chủ
+  email đã có tài khoản nhận thư báo kèm link đặt lại mật khẩu. Mỗi địa chỉ nhận tối đa 3 email
+  đăng ký/giờ, mỗi IP 10 yêu cầu/15 phút.
+- Admin nhận email (và webhook, nếu có) mỗi khi có người đăng ký. Nếu bật "Bắt buộc 2FA cho
+  mọi người dùng", người mới phải thiết lập 2FA ở lần đăng nhập đầu.
+
 ### Giới hạn admin theo mạng
 
 `ADMIN_ALLOWED_CIDRS=10.0.0.0/8,192.168.1.0/24` chặn mọi API quản trị từ ngoài các dải này.

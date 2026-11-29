@@ -189,3 +189,22 @@ class KnownDevice(UUIDPk, Base):
         DateTime(timezone=True), server_default=func.now(), default=utcnow
     )
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Registration(UUIDPk, Base):
+    """Pending self-registration: the email address is proven with a code before the
+    account exists, so unverified sign-ups never appear in the user list."""
+
+    __tablename__ = "registrations"
+
+    # Lower-cased like users.email; one pending registration per address.
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    display_name: Mapped[str] = mapped_column(String(100))
+    locale: Mapped[str] = mapped_column(String(5), default="vi")
+    # keyed_hash(f"{id}:{code}"): a DB dump alone cannot brute-force the 6-digit code.
+    code_hash: Mapped[str] = mapped_column(String(64))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), default=utcnow
+    )

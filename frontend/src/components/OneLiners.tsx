@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import type { Language } from "../api/client";
 import { type Auth, oneLiners, rawUrl } from "../lib/oneliners";
-import { useCopy } from "./feedback";
+import { CopyButton, useCopy } from "./feedback";
 import { Alert } from "./ui";
 
 type Props = {
@@ -20,7 +20,6 @@ type Props = {
 
 function CopyRow({ label, command }: { label: string; command: string }) {
   const { t } = useTranslation();
-  const copy = useCopy();
   return (
     <div className="space-y-1">
       <div className="text-xs font-medium text-zinc-500">{label}</div>
@@ -28,14 +27,7 @@ function CopyRow({ label, command }: { label: string; command: string }) {
         <code className="min-w-0 flex-1 overflow-x-auto whitespace-pre rounded-md bg-zinc-900 px-3 py-2 font-mono text-xs text-zinc-100">
           {command}
         </code>
-        <button
-          type="button"
-          onClick={() => copy(command)}
-          aria-label={`${t("script.copy")}: ${label}`}
-          className="shrink-0 rounded-md bg-indigo-600 px-3 text-xs font-medium text-white hover:bg-indigo-500"
-        >
-          {t("script.copy")}
-        </button>
+        <CopyButton text={command} label={`${t("script.copy")}: ${label}`} tone="dark" className="px-2.5" />
       </div>
     </div>
   );
@@ -88,7 +80,7 @@ export function OneLiners({ language, slug, version, sha256, rawBase, modes, sha
       <div className="flex flex-wrap gap-3 text-sm">
         <CopyLink label={t("oneliner.copyUrl")} text={url} />
         {downloadHref && (
-          <a href={downloadHref} className="text-indigo-600 hover:underline">
+          <a href={downloadHref} className="link">
             {t("script.download")}
           </a>
         )}
@@ -101,7 +93,7 @@ export function OneLiners({ language, slug, version, sha256, rawBase, modes, sha
 function CopyLink({ label, text }: { label: string; text: string }) {
   const copy = useCopy();
   return (
-    <button type="button" className="text-indigo-600 hover:underline" onClick={() => copy(text)}>
+    <button type="button" className="link" onClick={() => copy(text)}>
       {label}
     </button>
   );

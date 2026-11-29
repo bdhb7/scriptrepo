@@ -76,14 +76,14 @@ export function Layout() {
     <div className="flex min-h-screen flex-col">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-indigo-600 focus:px-3 focus:py-1 focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-accent focus:px-3 focus:py-1 focus:text-accent-fg"
       >
         {t("nav.skip")}
       </a>
       <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white/90 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/90">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2 text-sm">
           <Link to={me ? "/" : publicOn ? "/public" : "/login"} className="mr-2 flex items-center gap-2 font-semibold">
-            <img src="/favicon.svg" alt="" className="h-6 w-6" />
+            <img src="/favicon.svg" alt="" className="h-6 w-6 dark:invert" />
             {t("app.name")}
           </Link>
           <nav aria-label={t("nav.main")} className="hidden gap-1 md:flex">

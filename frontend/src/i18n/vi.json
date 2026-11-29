@@ -26,7 +26,9 @@
     "email": "Email",
     "password": "Mật khẩu",
     "submit": "Đăng nhập",
-    "forgot": "Quên mật khẩu?"
+    "forgot": "Quên mật khẩu?",
+    "noAccount": "Chưa có tài khoản?",
+    "register": "Đăng ký"
   },
   "invite": {
     "title": "Đặt mật khẩu",
@@ -152,7 +154,9 @@
     "cannot_share_with_owner": "Chủ sở hữu đã có toàn quyền.",
     "crashTitle": "Trang gặp lỗi",
     "crashBody": "Đã có lỗi khi hiển thị trang này. Hãy tải lại; nếu vẫn lỗi, báo quản trị viên.",
-    "reload": "Tải lại"
+    "reload": "Tải lại",
+    "registration_disabled": "Chức năng tự đăng ký đang tắt. Hãy liên hệ quản trị viên để được mời.",
+    "email_domain_not_allowed": "Tên miền email này không được phép đăng ký."
   },
   "mfa": {
     "title": "Xác thực 2 lớp",
@@ -456,7 +460,11 @@
     "retentionHint": "Phiên bản cũ hơn sẽ bị xóa nếu chưa từng công khai. 0 = giữ tất cả.",
     "testEmail": "Gửi email thử tới",
     "send": "Gửi",
-    "emailSent": "Đã gửi email thử tới {{to}}."
+    "emailSent": "Đã gửi email thử tới {{to}}.",
+    "registration": "Cho phép người dùng tự đăng ký",
+    "registrationHint": "Hiện nút Đăng ký ở trang đăng nhập. Người đăng ký phải xác nhận email bằng mã 6 chữ số; tài khoản mới có vai trò người dùng thường. Quản trị viên nhận email thông báo mỗi lần có người đăng ký.",
+    "registrationDomains": "Chỉ cho phép các tên miền email",
+    "registrationDomainsHint": "Mỗi dòng một tên miền, ví dụ congty.vn. Để trống = mọi tên miền."
   },
   "tokens": {
     "title": "API token",
@@ -505,5 +513,18 @@
     "title": "Không tìm thấy trang",
     "body": "Địa chỉ này không tồn tại hoặc bạn không có quyền xem.",
     "home": "Về trang chủ"
+  },
+  "register": {
+    "title": "Đăng ký tài khoản",
+    "hint": "Nhập email và tên hiển thị. Chúng tôi sẽ gửi mã xác nhận 6 chữ số tới email của bạn.",
+    "name": "Tên hiển thị",
+    "sendCode": "Gửi mã xác nhận",
+    "codeSent": "Nếu địa chỉ {{email}} có thể đăng ký, mã xác nhận đã được gửi tới đó.",
+    "code": "Mã xác nhận (6 chữ số)",
+    "submit": "Tạo tài khoản",
+    "resend": "Gửi lại mã",
+    "changeEmail": "Đổi email",
+    "done": "Đã tạo tài khoản. Bạn có thể đăng nhập.",
+    "haveAccount": "Đã có tài khoản?"
   }
 }

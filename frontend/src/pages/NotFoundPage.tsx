@@ -11,7 +11,7 @@ export function NotFoundPage() {
       <div className="font-mono text-5xl font-bold text-zinc-300 dark:text-zinc-700">404</div>
       <h1 className="text-xl font-semibold">{t("notFound.title")}</h1>
       <p className="text-sm text-zinc-500">{t("notFound.body")}</p>
-      <Link to="/" className="inline-block text-indigo-600 hover:underline">
+      <Link to="/" className="inline-block link">
         {t("notFound.home")}
       </Link>
     </div>

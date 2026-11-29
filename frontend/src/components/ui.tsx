@@ -6,14 +6,14 @@ export function Button({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" | "danger" }) {
   const styles = {
-    primary: "bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-50",
+    primary: "bg-accent text-accent-fg hover:bg-accent-hover disabled:opacity-50",
     ghost:
       "border border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800",
     danger: "bg-red-600 text-white hover:bg-red-500",
   }[variant];
   return (
     <button
-      className={`rounded-md px-3 py-1.5 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 disabled:cursor-not-allowed ${styles} ${className}`}
+      className={`rounded-md px-3 py-1.5 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-500 disabled:cursor-not-allowed ${styles} ${className}`}
       {...props}
     />
   );
@@ -27,7 +27,7 @@ export function Field({
     <label className="block text-sm">
       <span className="mb-1 block font-medium">{label}</span>
       <input
-        className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 dark:border-zinc-700 dark:bg-zinc-900"
+        className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 outline-none focus:ring-2 focus:ring-zinc-400 dark:border-zinc-700 dark:bg-zinc-900"
         {...props}
       />
     </label>

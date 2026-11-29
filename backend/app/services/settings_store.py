@@ -12,6 +12,10 @@ DEFAULTS: dict[str, Any] = {
     "enforce_mfa_all": False,
     # Versions kept per script; older never-public versions are pruned. 0 = keep all.
     "version_retention": 100,
+    # Self-service sign-up with an emailed code. Off by default: accounts are invited.
+    "self_registration_enabled": False,
+    # Allowed email domains for self-registration (lower-case); empty = any domain.
+    "self_registration_domains": [],
 }
 
 

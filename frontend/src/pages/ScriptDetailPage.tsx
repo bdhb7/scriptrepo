@@ -13,7 +13,7 @@ import {
   type VersionMeta,
 } from "../api/client";
 import { CodeView } from "../components/CodeView";
-import { useConfirm, useCopy, useToast } from "../components/feedback";
+import { CopyButton, useConfirm, useToast } from "../components/feedback";
 import { Markdown } from "../components/Markdown";
 import { OneLiners } from "../components/OneLiners";
 import { SharingPanel } from "../components/SharingPanel";
@@ -87,13 +87,13 @@ export function ScriptDetailPage() {
               {s.public_version ? t("visibility.publicV", { version: s.public_version }) : t("visibility.private")}
             </Badge>
             {s.access === "view" || s.access === "edit" ? (
-              <Badge color="bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200">{t(`sharing.perm.${s.access}`)}</Badge>
+              <Badge color="bg-zinc-200 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100">{t(`sharing.perm.${s.access}`)}</Badge>
             ) : null}
             <span className="font-mono">/{s.slug}</span>
             <span>· v{s.current_version}</span>
             <span>· {s.owner.display_name}</span>
             {s.tags.map((x) => (
-              <Link key={x} to={`/?tag=${encodeURIComponent(x)}`} className="text-indigo-600 hover:underline">
+              <Link key={x} to={`/?tag=${encodeURIComponent(x)}`} className="link">
                 #{x}
               </Link>
             ))}
@@ -144,7 +144,7 @@ export function ScriptDetailPage() {
             role="tab"
             aria-selected={tab === x}
             onClick={() => setTab(x)}
-            className={`-mb-px border-b-2 px-3 py-2 ${tab === x ? "border-indigo-600 font-medium" : "border-transparent text-zinc-500"}`}
+            className={`-mb-px border-b-2 px-3 py-2 ${tab === x ? "border-accent font-medium" : "border-transparent text-zinc-500"}`}
           >
             {t(`script.tab.${x}`)}
           </button>
@@ -206,7 +206,6 @@ function VersionInfo({
   fmt: (iso: string) => string;
 }) {
   const { t } = useTranslation();
-  const copy = useCopy();
   return (
     <div className="space-y-1 rounded-md bg-zinc-50 p-3 text-xs dark:bg-zinc-900">
       {!isHead && (
@@ -224,16 +223,14 @@ function VersionInfo({
         <span>
           {v.author?.display_name ?? t("script.deletedUser")} · {fmt(v.created_at)}
         </span>
-        <a href={`/api/scripts/${scriptId}/versions/${v.version}/download`} className="text-indigo-600 hover:underline">
+        <a href={`/api/scripts/${scriptId}/versions/${v.version}/download`} className="link">
           {t("script.download")}
         </a>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">SHA-256</span>
         <code className="break-all font-mono">{v.sha256}</code>
-        <button onClick={() => copy(v.sha256)} className="text-indigo-600 hover:underline">
-          {t("script.copy")}
-        </button>
+        <CopyButton text={v.sha256} label={`${t("script.copy")}: SHA-256`} />
       </div>
     </div>
   );
@@ -286,7 +283,7 @@ function History({
           <li key={v.version} className="flex flex-wrap items-center gap-2 px-3 py-2">
             <span className="font-mono font-medium">v{v.version}</span>
             {v.version === script.current_version && (
-              <Badge color="bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200">{t("script.latest")}</Badge>
+              <Badge color="bg-zinc-200 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100">{t("script.latest")}</Badge>
             )}
             {v.secret_findings.length > 0 && (
               <Badge color="bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">{t("script.secrets.badge")}</Badge>
@@ -329,7 +326,7 @@ function History({
 const DIFF_STYLES = {
   add: "bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-200",
   del: "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200",
-  hunk: "bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300",
+  hunk: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
   meta: "text-zinc-500",
   ctx: "",
 };
@@ -345,7 +342,7 @@ function DiffView({ diff, onClose }: { diff: Diff; onClose: () => void }) {
         </span>
         <span className="text-green-700 dark:text-green-400">+{diff.added}</span>
         <span className="text-red-700 dark:text-red-400">−{diff.removed}</span>
-        <button onClick={onClose} className="ml-auto text-indigo-600 hover:underline">
+        <button onClick={onClose} className="ml-auto link">
           {t("common.close")}
         </button>
       </div>

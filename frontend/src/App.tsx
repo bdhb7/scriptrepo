@@ -12,6 +12,7 @@ import { InvitePage } from "./pages/InvitePage";
 import { LoginPage } from "./pages/LoginPage";
 import { MfaSetupPage } from "./pages/MfaSetupPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { RegisterPage } from "./pages/RegisterPage";
 import { ScriptsPage } from "./pages/ScriptsPage";
 import { SecurityPage } from "./pages/SecurityPage";
 import {
@@ -74,6 +75,7 @@ export function App() {
         <Route element={<Layout />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/invite" element={<InvitePage />} />
+          <Route path="/register" element={<RegisterPage />} />
           <Route path="/setup-2fa" element={<MfaSetupPage />} />
           <Route path="/public" element={<Lazy><PublicListPage /></Lazy>} />
           <Route path="/p/:slug" element={<Lazy><PublicScriptPage /></Lazy>} />

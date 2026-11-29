@@ -1,11 +1,55 @@
 @import "tailwindcss";
+/* Self-hosted (CSP font-src 'self'); includes the Vietnamese subset. */
+@import "@fontsource-variable/open-sans/wght.css";
 
 /* Class-based dark mode, driven by lib/theme.ts (Light / Dark / System). */
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+  --font-sans: "Open Sans Variable", "Open Sans", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, sans-serif;
+
+  /* Monochrome palette. The darkest greys are lifted so dark mode is charcoal, not black
+     (used for page/card backgrounds in dark mode and for text/buttons in light mode). */
+  --color-zinc-950: #1e1f22;
+  --color-zinc-900: #27282c;
+  --color-zinc-800: #34353a;
+  --color-zinc-700: #4a4b52;
+
+  /* Accent = black on light, near-white on dark (buttons, active tab, focus). */
+  --color-accent: var(--sr-accent);
+  --color-accent-hover: var(--sr-accent-hover);
+  --color-accent-fg: var(--sr-accent-fg);
+}
+
 :root {
   color-scheme: light;
+  /* Slightly larger base size: every rem-based Tailwind size scales with it (16px -> 17px). */
+  font-size: 106.25%;
+  --sr-accent: #27282c;
+  --sr-accent-hover: #4a4b52;
+  --sr-accent-fg: #ffffff;
+  --sr-link: #27282c;
+  --sr-link-line: #a1a1aa;
 }
 :root.dark {
   color-scheme: dark;
+  --sr-accent: #e4e4e7;
+  --sr-accent-hover: #ffffff;
+  --sr-accent-fg: #1e1f22;
+  --sr-link: #f4f4f5;
+  --sr-link-line: #71717a;
+}
+
+/* Links and link-style buttons: same colour as text, told apart by the underline. */
+@utility link {
+  color: var(--sr-link);
+  font-weight: 500;
+  text-decoration-line: underline;
+  text-decoration-color: var(--sr-link-line);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  &:hover {
+    text-decoration-color: currentColor;
+  }
 }

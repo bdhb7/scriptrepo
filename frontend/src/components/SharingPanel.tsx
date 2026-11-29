@@ -12,7 +12,7 @@ import {
 } from "../api/client";
 import { useConfig } from "../hooks/useConfig";
 import { errorMessage } from "../lib/errors";
-import { useConfirm, useCopy } from "./feedback";
+import { CopyButton, useConfirm } from "./feedback";
 import { Alert, Badge, Button, Field } from "./ui";
 
 const select = "rounded-md border border-zinc-300 bg-transparent px-2 py-1 text-sm dark:border-zinc-700";
@@ -176,7 +176,6 @@ function Links({ script }: { script: Script }) {
   const [label, setLabel] = useState("");
   const [days, setDays] = useState<number | "">("");
   const [created, setCreated] = useState<ShareLinkCreated | null>(null);
-  const copy = useCopy();
   const links = useQuery({
     queryKey: ["share-links", script.id],
     queryFn: () => api<ShareLink[]>(`/api/scripts/${script.id}/links`),
@@ -215,9 +214,7 @@ function Links({ script }: { script: Script }) {
               <div key={name} className="flex items-center gap-2">
                 <span className="w-20 shrink-0">{name}</span>
                 <code className="min-w-0 flex-1 truncate font-mono text-xs">{value}</code>
-                <button type="button" className="underline" onClick={() => copy(value)}>
-                  {t("script.copy")}
-                </button>
+                <CopyButton text={value} label={`${t("script.copy")}: ${name}`} />
               </div>
             ))}
             <button type="button" className="underline" onClick={() => setCreated(null)}>

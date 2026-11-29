@@ -136,7 +136,7 @@ export function AdminUsersPage() {
       <Badge color={STATUS_COLORS[u.status]}>{t(`status.${u.status}`)}</Badge>
       {u.locked && <Badge color="bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">{t("users.locked")}</Badge>}
       {u.mfa_enabled ? (
-        <Badge color="bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200">2FA</Badge>
+        <Badge color="bg-zinc-200 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100">2FA</Badge>
       ) : (
         u.mfa_required && (
           <Badge color="bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">{t("users.mfaPending")}</Badge>
@@ -339,7 +339,7 @@ function TransferDialog({
                 role="option"
                 aria-selected={target?.id === u.id}
                 onClick={() => setTarget(u)}
-                className={`w-full rounded px-2 py-1.5 text-left ${target?.id === u.id ? "bg-indigo-100 dark:bg-indigo-900" : "hover:bg-zinc-100 dark:hover:bg-zinc-800"}`}
+                className={`w-full rounded px-2 py-1.5 text-left ${target?.id === u.id ? "bg-zinc-200 dark:bg-zinc-700" : "hover:bg-zinc-100 dark:hover:bg-zinc-800"}`}
               >
                 {u.display_name} <span className="text-zinc-500">{u.email}</span>
               </button>

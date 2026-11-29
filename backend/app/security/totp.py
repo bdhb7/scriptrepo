@@ -54,7 +54,8 @@ def match_step(
 
 
 def provisioning_uri(secret: str, account: str, issuer: str) -> str:
-    label = quote(f"{issuer}:{account}")
+    # Key URI format: "Issuer:account" with a literal colon; each part percent-encoded.
+    label = f"{quote(issuer, safe='')}:{quote(account, safe='@')}"
     query = urlencode({"secret": secret, "issuer": issuer, "algorithm": "SHA1",
                        "digits": DIGITS, "period": STEP_SECONDS})
     return f"otpauth://totp/{label}?{query}"

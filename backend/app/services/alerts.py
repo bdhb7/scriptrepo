@@ -26,6 +26,7 @@ ADMIN_EVENTS = {
                         "en": "script awaiting public approval"},
     "public_changed": {"vi": "script công khai thay đổi", "en": "public script changed"},
     "raw_anomaly": {"vi": "truy cập raw bất thường", "en": "anomalous raw endpoint access"},
+    "user_registered": {"vi": "người dùng tự đăng ký", "en": "new self-registered user"},
 }
 
 

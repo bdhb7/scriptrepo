@@ -36,7 +36,7 @@ function Tags({ tags }: { tags: string[] }) {
   return (
     <span className="flex flex-wrap gap-1">
       {tags.map((x) => (
-        <span key={x} className="rounded bg-indigo-50 px-1.5 text-xs text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+        <span key={x} className="rounded bg-zinc-100 px-1.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
           #{x}
         </span>
       ))}
@@ -190,7 +190,7 @@ export function ScriptsPage() {
           {filtered && (
             <button
               type="button"
-              className="text-sm text-indigo-600 hover:underline"
+              className="text-sm link"
               onClick={() => {
                 setDraft("");
                 setParams({}, { replace: true });
@@ -227,7 +227,7 @@ export function ScriptsPage() {
             <li key={s.id}>
               <Link
                 to={`/s/${s.slug}`}
-                className="block h-full rounded-lg border border-zinc-200 p-4 transition hover:border-indigo-400 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:border-zinc-800 dark:hover:border-indigo-600"
+                className="block h-full rounded-lg border border-zinc-200 p-4 transition hover:border-zinc-500 focus-visible:outline-2 focus-visible:outline-zinc-500 dark:border-zinc-800 dark:hover:border-zinc-500"
               >
                 <div className="flex items-start gap-2">
                   <span className="mr-auto font-medium">{s.name}</span>
@@ -266,7 +266,7 @@ export function ScriptsPage() {
                 {data.items.map((s) => (
                   <tr key={s.id} className="border-t border-zinc-200 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900">
                     <td className="px-3 py-2">
-                      <Link to={`/s/${s.slug}`} className="font-medium text-indigo-600 hover:underline dark:text-indigo-400">
+                      <Link to={`/s/${s.slug}`} className="font-medium link">
                         {s.name}
                       </Link>
                       <div className="font-mono text-xs text-zinc-500">

@@ -21,7 +21,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
         <h1 className="text-xl font-semibold">{i18n.t("errors.crashTitle")}</h1>
         <p className="text-sm text-zinc-500">{i18n.t("errors.crashBody")}</p>
         <button
-          className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white"
+          className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-fg"
           onClick={() => window.location.reload()}
         >
           {i18n.t("errors.reload")}

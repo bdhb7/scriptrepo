@@ -13,7 +13,7 @@ import { parseUnifiedDiff } from "../lib/scripts";
 const DIFF_STYLES = {
   add: "bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-200",
   del: "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200",
-  hunk: "bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300",
+  hunk: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
   meta: "text-zinc-500",
   ctx: "",
 };
@@ -85,11 +85,11 @@ function ApprovalCard({ a, fmt }: { a: Approval; fmt: (iso: string) => string })
   return (
     <div className="space-y-3 rounded-lg border border-zinc-200 p-4 text-sm dark:border-zinc-800">
       <div className="flex flex-wrap items-center gap-2">
-        <Link to={`/s/${a.script.slug}`} className="font-medium text-indigo-600 hover:underline">
+        <Link to={`/s/${a.script.slug}`} className="font-medium link">
           {a.script.name}
         </Link>
         <span className="font-mono text-xs text-zinc-500">/{a.script.slug}</span>
-        <Badge color="bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200">
+        <Badge color="bg-zinc-200 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100">
           {t(`approval.kind.${a.kind}`)} v{a.version}
         </Badge>
         <Badge color="bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">{t(`approval.status.${a.status}`)}</Badge>
@@ -105,7 +105,7 @@ function ApprovalCard({ a, fmt }: { a: Approval; fmt: (iso: string) => string })
         </div>
       )}
       {error && <Alert>{error}</Alert>}
-      <button className="text-indigo-600 hover:underline" onClick={() => setOpen((v) => !v)}>
+      <button className="link" onClick={() => setOpen((v) => !v)}>
         {open ? t("approval.hide") : base ? t("approval.showDiff", { from: base }) : t("approval.showContent")}
       </button>
       {open && diff.data && (
@@ -136,7 +136,13 @@ function ApprovalCard({ a, fmt }: { a: Approval; fmt: (iso: string) => string })
   );
 }
 
-type Settings = { public_scripts_enabled: boolean; enforce_mfa_all: boolean; version_retention: number };
+type Settings = {
+  public_scripts_enabled: boolean;
+  enforce_mfa_all: boolean;
+  version_retention: number;
+  self_registration_enabled: boolean;
+  self_registration_domains: string[];
+};
 
 export function AdminSettingsPage() {
   const { t } = useTranslation();
@@ -146,15 +152,26 @@ export function AdminSettingsPage() {
   const [form, setForm] = useState<Settings | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [to, setTo] = useState("");
+  // Edited as free text (one domain per line or comma-separated); the server normalises it.
+  const [domains, setDomains] = useState("");
 
   useEffect(() => {
-    if (current.data) setForm(current.data);
+    if (current.data) {
+      setForm(current.data);
+      setDomains(current.data.self_registration_domains.join("\n"));
+    }
   }, [current.data]);
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
     try {
-      await api("/api/admin/settings", { method: "PUT", body: form });
+      const self_registration_domains = domains.split(/[\s,;]+/).filter(Boolean);
+      const saved = await api<Settings>("/api/admin/settings", {
+        method: "PUT",
+        body: { ...form, self_registration_domains },
+      });
+      setForm(saved);
+      setDomains(saved.self_registration_domains.join("\n"));
       qc.invalidateQueries({ queryKey: ["admin-settings"] });
       qc.invalidateQueries({ queryKey: ["config"] });
       setMsg({ ok: true, text: t("common.saved") });
@@ -200,6 +217,31 @@ export function AdminSettingsPage() {
             <span className="block text-zinc-500">{t("settings.mfaHint")}</span>
           </span>
         </label>
+        <fieldset className="space-y-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={form.self_registration_enabled}
+              onChange={(e) => setForm({ ...form, self_registration_enabled: e.target.checked })}
+            />
+            <span>
+              <span className="font-medium">{t("settings.registration")}</span>
+              <span className="block text-zinc-500">{t("settings.registrationHint")}</span>
+            </span>
+          </label>
+          <label className="block text-sm">
+            <span className="mb-1 block font-medium">{t("settings.registrationDomains")}</span>
+            <textarea
+              rows={3}
+              value={domains}
+              disabled={!form.self_registration_enabled}
+              onChange={(e) => setDomains(e.target.value)}
+              placeholder="example.com"
+              className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 font-mono text-sm outline-none focus:ring-2 focus:ring-zinc-400 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900"
+            />
+            <span className="block text-xs text-zinc-500">{t("settings.registrationDomainsHint")}</span>
+          </label>
+        </fieldset>
         <Field
           label={t("settings.retention")}
           type="number"

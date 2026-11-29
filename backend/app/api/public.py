@@ -15,8 +15,8 @@ from app.config import get_settings
 from app.models import Script, ScriptVersion
 from app.schemas import AppConfigOut, Page, PublicScriptOut, SharedViewIn, VersionOut
 from app.security.client_ip import client_ip
+from app.services import registration, sharing
 from app.services import scripts as svc
-from app.services import sharing
 from app.services.script_content import fold
 
 router = APIRouter(prefix="/api", tags=["public"])
@@ -28,6 +28,7 @@ def config(db: DB) -> AppConfigOut:
     return AppConfigOut(
         public_base_url=s.public_base_url, raw_base_url=s.raw_base_url,
         public_scripts_enabled=svc.public_enabled(db),
+        self_registration_enabled=registration.enabled(db),
         share_link_default_days=s.share_link_default_days,
         share_link_max_days=s.share_link_max_days,
         api_token_max_days=s.api_token_max_days,

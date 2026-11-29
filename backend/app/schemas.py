@@ -1,3 +1,4 @@
+import re
 import uuid
 from datetime import datetime
 from typing import Any, Literal, Self
@@ -134,6 +135,18 @@ class ForgotPasswordIn(Strict):
     email: Email
 
 
+class RegisterStartIn(Strict):
+    email: Email
+    display_name: str = Field(min_length=1, max_length=100)
+    locale: Locale = "vi"
+
+
+class RegisterCompleteIn(Strict):
+    email: Email
+    code: str = Field(min_length=6, max_length=12)
+    password: str = Field(min_length=1, max_length=1024)
+
+
 class ResetPasswordIn(TokenIn):
     password: str = Field(min_length=1, max_length=1024)
 
@@ -178,6 +191,24 @@ class SettingsIn(Strict):
     public_scripts_enabled: bool | None = None
     enforce_mfa_all: bool | None = None
     version_retention: int | None = Field(default=None, ge=0, le=10_000)
+    self_registration_enabled: bool | None = None
+    self_registration_domains: list[str] | None = Field(default=None, max_length=50)
+
+    @field_validator("self_registration_domains")
+    @classmethod
+    def _domains(cls, v: list[str] | None) -> list[str] | None:
+        if v is None:
+            return None
+        out: list[str] = []
+        for raw in v:
+            d = raw.strip().lower().lstrip("@")
+            if not d:
+                continue
+            if len(d) > 253 or not re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", d):
+                raise ValueError("invalid_domain")
+            if d not in out:
+                out.append(d)
+        return out
 
 
 class TestEmailIn(Strict):
@@ -439,6 +470,7 @@ class AppConfigOut(BaseModel):
     public_base_url: str
     raw_base_url: str
     public_scripts_enabled: bool
+    self_registration_enabled: bool
     share_link_default_days: int
     share_link_max_days: int
     api_token_max_days: int

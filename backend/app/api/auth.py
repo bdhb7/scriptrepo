@@ -1,5 +1,6 @@
 """Unauthenticated and half-authenticated flows: login (+ second factor), logout, sudo
-re-authentication, invite acceptance, password reset, email confirmation, emergency lock."""
+re-authentication, invite acceptance, self-registration, password reset, email
+confirmation, emergency lock."""
 
 import contextlib
 from datetime import timedelta
@@ -21,19 +22,22 @@ from app.schemas import (
     MeOut,
     MfaVerifyIn,
     ReauthIn,
+    RegisterCompleteIn,
+    RegisterStartIn,
     ResetPasswordIn,
     SessionInfo,
     TokenIn,
     UserOut,
     WebAuthnIn,
 )
-from app.security import ratelimit
+from app.security import hibp, ratelimit
 from app.security.client_ip import client_ip
 from app.security.csrf import set_csrf_cookie
 from app.security.passwords import (
     hash_password,
     needs_rehash,
     new_password_errors,
+    policy_errors,
     set_password,
     verify_password,
 )
@@ -46,7 +50,7 @@ from app.security.sessions import (
     revoke_user_sessions,
     set_session_cookie,
 )
-from app.services import alerts, audit, mfa
+from app.services import alerts, audit, mfa, registration
 from app.services.users import (
     find_valid_token,
     invalidate_tokens,
@@ -374,6 +378,66 @@ def invite_accept(body: InviteAcceptIn, request: Request, db: DB) -> None:
     invalidate_tokens(db, user.id, "invite")
     audit.record(db, "user.invite_accepted", actor=user, request=request,
                  target_type="user", target_id=user.id)
+    db.commit()
+
+
+# --- self-registration -------------------------------------------------------------
+
+
+def _require_registration(db: DB) -> None:
+    if not registration.enabled(db):
+        raise ApiError(404, "registration_disabled")
+
+
+@router.post("/register/start", status_code=202)
+def register_start(body: RegisterStartIn, request: Request, db: DB) -> dict[str, str]:
+    """Email a 6-digit code. Same response whether or not the address has an account."""
+    _require_registration(db)
+    ratelimits.enforce(f"register-ip:{client_ip(request)}", 10, 15 * 60)
+    if not registration.domain_allowed(db, body.email):
+        raise ApiError(422, "email_domain_not_allowed")
+    try:
+        # Silent per-address cap so the endpoint cannot be used to mail-bomb someone.
+        ratelimit.hit(f"register-email:{body.email}", 3, 3600)
+        outcome = registration.start(db, body.email, body.display_name, body.locale)
+    except ratelimit.RateLimited:
+        outcome = "throttled"
+    audit.record(db, "auth.register_requested", actor_email=body.email, request=request,
+                 meta={"outcome": outcome})
+    db.commit()
+    return {"status": "accepted"}
+
+
+@router.post("/register/complete", status_code=204)
+def register_complete(body: RegisterCompleteIn, request: Request, db: DB) -> None:
+    _require_registration(db)
+    ratelimits.enforce(f"token-check:{client_ip(request)}", 30, 15 * 60)
+    if not registration.domain_allowed(db, body.email):
+        raise ApiError(422, "email_domain_not_allowed")
+    try:
+        row = registration.check_code(db, body.email, body.code)
+    except registration.RegistrationError as exc:
+        audit.record(db, "auth.register_failed", actor_email=body.email, request=request,
+                     success=False, meta={"reason": exc.code})
+        db.commit()
+        raise ApiError(400, exc.code) from exc
+    # A weak password does not use up the code: the visitor can retry with another one.
+    errors = policy_errors(body.password, body.email)
+    if not errors and hibp.is_breached(body.password):
+        errors = ["password_breached"]
+    if errors:
+        db.commit()
+        raise ApiError(422, "weak_password", errors=errors)
+    try:
+        user = registration.create_user(db, row)
+    except registration.RegistrationError as exc:
+        db.commit()
+        raise ApiError(409, exc.code) from exc
+    set_password(db, user, body.password)
+    audit.record(db, "user.self_registered", actor=user, request=request,
+                 target_type="user", target_id=user.id)
+    alerts.notify_admins(db, "user_registered",
+                         f"Account: {user.email}\nName: {user.display_name}")
     db.commit()
 
 

@@ -54,7 +54,10 @@ def test_totp_enrolment(api):
     api.login("alice@example.com")
     r = api.post("/api/account/mfa/totp/setup")
     body = r.json()
-    assert body["qr_svg"].startswith("<svg") and body["uri"].startswith("otpauth://totp/")
+    assert body["uri"].startswith("otpauth://totp/")
+    # Must be a standalone SVG: without xmlns an <img src="data:image/svg+xml,..."> is blank.
+    assert body["qr_svg"].startswith("<svg")
+    assert 'xmlns="http://www.w3.org/2000/svg"' in body["qr_svg"]
     r = api.post("/api/account/mfa/totp/confirm", json={"code": "abcdef"})
     assert r.status_code == 400 and r.json()["detail"]["code"] == "invalid_code"
 

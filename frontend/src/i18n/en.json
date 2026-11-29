@@ -26,7 +26,9 @@
     "email": "Email",
     "password": "Password",
     "submit": "Sign in",
-    "forgot": "Forgot password?"
+    "forgot": "Forgot password?",
+    "noAccount": "No account yet?",
+    "register": "Sign up"
   },
   "invite": {
     "title": "Set your password",
@@ -152,7 +154,9 @@
     "cannot_share_with_owner": "The owner already has full access.",
     "crashTitle": "Something broke",
     "crashBody": "This page failed to render. Reload; if it keeps failing, tell an administrator.",
-    "reload": "Reload"
+    "reload": "Reload",
+    "registration_disabled": "Self-registration is turned off. Ask an administrator for an invitation.",
+    "email_domain_not_allowed": "This email domain is not allowed to sign up."
   },
   "mfa": {
     "title": "Two-factor authentication",
@@ -456,7 +460,11 @@
     "retentionHint": "Older versions are deleted unless they were ever public. 0 = keep all.",
     "testEmail": "Send a test email to",
     "send": "Send",
-    "emailSent": "Test email sent to {{to}}."
+    "emailSent": "Test email sent to {{to}}.",
+    "registration": "Allow self-registration",
+    "registrationHint": "Shows a Sign up link on the sign-in page. New users confirm their email with a 6-digit code and get the regular user role. Admins are emailed about every sign-up.",
+    "registrationDomains": "Only allow these email domains",
+    "registrationDomainsHint": "One domain per line, e.g. example.com. Leave empty to allow any domain."
   },
   "tokens": {
     "title": "API tokens",
@@ -505,5 +513,18 @@
     "title": "Page not found",
     "body": "This address does not exist or you are not allowed to see it.",
     "home": "Go home"
+  },
+  "register": {
+    "title": "Create an account",
+    "hint": "Enter your email and display name. We will email you a 6-digit confirmation code.",
+    "name": "Display name",
+    "sendCode": "Send code",
+    "codeSent": "If {{email}} can be registered, a confirmation code has been sent to it.",
+    "code": "Confirmation code (6 digits)",
+    "submit": "Create account",
+    "resend": "Resend code",
+    "changeEmail": "Change email",
+    "done": "Your account has been created. You can sign in now.",
+    "haveAccount": "Already have an account?"
   }
 }

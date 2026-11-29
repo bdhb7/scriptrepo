@@ -10,7 +10,7 @@ import {
   type MfaStatus,
   type SessionRow,
 } from "../api/client";
-import { useConfirm, useCopy } from "../components/feedback";
+import { CopyButton, useConfirm } from "../components/feedback";
 import { EmailEnroll, PasskeyEnroll, RecoveryCodes, TotpEnroll } from "../components/mfa";
 import { Alert, Badge, Button, Field } from "../components/ui";
 import { useConfig } from "../hooks/useConfig";
@@ -311,7 +311,7 @@ function SessionsSection() {
               </div>
             </div>
             {s.current ? (
-              <Badge color="bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200">{t("sessions.current")}</Badge>
+              <Badge color="bg-zinc-200 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100">{t("sessions.current")}</Badge>
             ) : (
               <Button variant="ghost" onClick={() => run(() => api(`/api/account/sessions/${s.id}`, { method: "DELETE" })).then(refresh)}>
                 {t("sessions.revoke")}
@@ -339,7 +339,6 @@ function TokensSection() {
   const [days, setDays] = useState(90);
   const [created, setCreated] = useState<string | null>(null);
   const { run, feedback } = useAction();
-  const copy = useCopy();
   const refresh = () => qc.invalidateQueries({ queryKey: ["api-tokens"] });
   const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString(i18n.language) : "—");
   const max = config.data?.api_token_max_days ?? 365;
@@ -367,9 +366,7 @@ function TokensSection() {
             <div className="font-medium">{t("tokens.once")}</div>
             <div className="flex items-center gap-2">
               <code className="min-w-0 flex-1 break-all font-mono text-xs">{created}</code>
-              <button type="button" className="underline" onClick={() => copy(created)}>
-                {t("script.copy")}
-              </button>
+              <CopyButton text={created} />
             </div>
             <div className="text-xs">{t("tokens.usage")}</div>
             <button type="button" className="underline" onClick={() => setCreated(null)}>

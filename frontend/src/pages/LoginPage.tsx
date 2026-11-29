@@ -5,6 +5,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router";
 
 import { api, type LoginResult } from "../api/client";
 import { Alert, Button, Card, Field } from "../components/ui";
+import { useConfig } from "../hooks/useConfig";
 import { useMe } from "../hooks/useMe";
 import { errorMessage } from "../lib/errors";
 import { useTitle } from "../lib/useTitle";
@@ -18,6 +19,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { data: me } = useMe();
+  const config = useConfig();
   useTitle(t("login.title"));
   // Only same-app paths: never an absolute URL from history state (open redirect).
   const wanted = (location.state as { from?: string } | null)?.from;
@@ -93,9 +95,17 @@ export function LoginPage() {
         <Button type="submit" disabled={busy} className="w-full">
           {t("login.submit")}
         </Button>
-        <Link to="/forgot-password" className="block text-center text-sm text-indigo-600 hover:underline">
+        <Link to="/forgot-password" className="block text-center text-sm link">
           {t("login.forgot")}
         </Link>
+        {config.data?.self_registration_enabled && (
+          <p className="text-center text-sm">
+            {t("login.noAccount")}{" "}
+            <Link to="/register" className="link">
+              {t("login.register")}
+            </Link>
+          </p>
+        )}
       </form>
     </Card>
   );

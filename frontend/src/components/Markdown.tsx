@@ -4,7 +4,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 // drops javascript:/data: URLs, so descriptions cannot inject markup or script.
 const components: Components = {
   a: ({ node: _node, ...props }) => (
-    <a {...props} target="_blank" rel="noopener noreferrer nofollow" className="text-indigo-600 underline" />
+    <a {...props} target="_blank" rel="noopener noreferrer nofollow" className="link" />
   ),
   img: () => null, // no remote images: they would leak viewers' IPs to third parties
   h1: ({ node: _node, ...p }) => <h3 className="mt-3 text-lg font-semibold" {...p} />,

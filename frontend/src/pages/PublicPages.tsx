@@ -45,7 +45,7 @@ export function PublicListPage() {
           <li key={s.slug}>
             <Link
               to={`/p/${s.slug}`}
-              className="block h-full rounded-lg border border-zinc-200 p-4 hover:border-indigo-400 dark:border-zinc-800"
+              className="block h-full rounded-lg border border-zinc-200 p-4 hover:border-zinc-500 dark:border-zinc-800"
             >
               <div className="flex items-start gap-2">
                 <span className="mr-auto font-medium">{s.name}</span>
@@ -101,7 +101,7 @@ function ScriptView({ s, shareToken }: { s: PublicScript; shareToken?: string })
       )}
       <CodeView value={v.content} language={v.language} readOnly label={s.name} />
       {!shareToken && (
-        <Link to="/public" className="text-sm text-indigo-600 hover:underline">
+        <Link to="/public" className="text-sm link">
           ← {t("public.title")}
         </Link>
       )}

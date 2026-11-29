@@ -17,8 +17,8 @@ from app.logging import configure_logging
 from app.models import EmailOutbox, UserSession, UserToken, WebhookOutbox
 from app.models.base import utcnow
 from app.security import ratelimit
+from app.services import registration, settings_store, webhooks
 from app.services import scripts as script_svc
-from app.services import settings_store, webhooks
 
 log = logging.getLogger("app.worker")
 
@@ -107,6 +107,7 @@ def cleanup() -> None:
     now = utcnow()
     with new_session() as db:
         db.execute(delete(UserToken).where(UserToken.expires_at < now - timedelta(days=7)))
+        registration.purge_expired(db)
         db.execute(
             delete(UserSession).where(
                 UserSession.absolute_expires_at < now - timedelta(days=30)
