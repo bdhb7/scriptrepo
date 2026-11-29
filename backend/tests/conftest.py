@@ -185,7 +185,9 @@ def totp_code(email: str) -> str:
                        .values(totp_last_step=now - totp.DRIFT_STEPS - 1))
             db.commit()
             last = None
-    step = max(now - totp.DRIFT_STEPS, (last or 0) + 1)
+    # Start at the current step, not now-1: a code for now-1 is rejected if the clock ticks
+    # into the next 30 s step before the server verifies it (flaky 401).
+    step = max(now, (last or 0) + 1)
     return totp.code_at(secret, step)
 
 
