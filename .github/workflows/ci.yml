@@ -150,7 +150,7 @@ jobs:
               -r "report-$(echo "$target" | cut -d/ -f3).html"
           done
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with: { name: zap-reports, path: zap/ }
       - if: always()
         run: docker compose --env-file ci.env down -v
