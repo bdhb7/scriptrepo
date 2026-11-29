@@ -1,4 +1,4 @@
-# Development stack. NOT for production (see docker-compose.yml in phase f).
+# Development stack. NOT for production (see docker-compose.yml).
 #   docker compose -f docker-compose.dev.yml up -d db mailpit
 #   docker compose -f docker-compose.dev.yml up app worker frontend
 #   docker compose -f docker-compose.dev.yml run --rm backend-test
@@ -13,6 +13,9 @@
 #   DEV_RAW_BASE_URL=http://100.64.0.10:8001     # raw endpoint as seen by curl/irm clients
 # Then: docker compose -f docker-compose.dev.yml up -d --force-recreate app worker frontend
 # Plain HTTP sends the session cookie unencrypted; passkeys and clipboard need HTTPS.
+
+# Own project name so it never collides with the production stack (project `scriptrepo`).
+name: scriptrepo-dev
 
 x-backend-env: &backend-env
   ENV: dev
@@ -32,7 +35,7 @@ x-backend-env: &backend-env
 
 services:
   db:
-    image: postgres:16.9-alpine
+    image: postgres:16.16-alpine
     environment:
       POSTGRES_PASSWORD: dev-superuser-pw
       MIGRATOR_DB_PASSWORD: dev-migrator-pw
@@ -91,7 +94,7 @@ services:
       db: { condition: service_healthy }
 
   frontend:
-    image: node:22.16-alpine
+    image: node:22.23.5-alpine
     working_dir: /app
     command: sh -c "corepack enable && pnpm install --frozen-lockfile && pnpm dev --host 0.0.0.0"
     environment:
@@ -126,5 +129,8 @@ services:
     profiles: [test]
 
 volumes:
+  # Explicit names keep the data created before the project was renamed.
   dev-db:
+    name: scriptrepo_dev-db
   frontend-node-modules:
+    name: scriptrepo_frontend-node-modules

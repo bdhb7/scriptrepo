@@ -17,7 +17,7 @@ def _fetch_range(prefix: str, timeout: float) -> str:
         RANGE_URL + prefix,
         headers={"Add-Padding": "true", "User-Agent": "ScriptRepo-password-check"},
     )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
+    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310  # nosec B310
         return resp.read().decode("ascii", "replace")
 
 
@@ -25,6 +25,8 @@ def is_breached(password: str) -> bool:
     s = get_settings()
     if not s.hibp_enabled:
         return False
+    # The HIBP range API is keyed by SHA-1 (k-anonymity prefix); not used for security.
+    # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1
     digest = hashlib.sha1(password.encode(), usedforsecurity=False).hexdigest().upper()
     prefix, suffix = digest[:5], digest[5:]
     try:

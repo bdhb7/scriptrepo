@@ -1,0 +1,24 @@
+# Optional CrowdSec agent (detection). Decisions are enforced by a bouncer, e.g.
+# crowdsec-firewall-bouncer on the host (see README > CrowdSec).
+#   docker compose -f docker-compose.yml -f deploy/crowdsec/compose.yml up -d
+services:
+  crowdsec:
+    image: crowdsecurity/crowdsec:v1.6.8
+    restart: unless-stopped
+    environment:
+      COLLECTIONS: "crowdsecurity/caddy crowdsecurity/http-cve crowdsecurity/base-http-scenarios"
+      GID: "1000"
+    volumes:
+      - ./deploy/crowdsec/acquis.yaml:/etc/crowdsec/acquis.yaml:ro
+      - caddy-logs:/var/log/caddy:ro
+      - crowdsec-db:/var/lib/crowdsec/data
+      - crowdsec-config:/etc/crowdsec
+    # Local API for bouncers, loopback only.
+    ports:
+      - "127.0.0.1:8080:8080"
+    security_opt: ["no-new-privileges:true"]
+    depends_on: [caddy]
+
+volumes:
+  crowdsec-db:
+  crowdsec-config:

@@ -1,23 +1,382 @@
 # ScriptRepo
 
-Kho lưu trữ script tự host cho đội IT/sysadmin. Tài liệu đầy đủ (cài đặt production, SMTP,
-HTTPS, nâng cấp, backup) sẽ hoàn thiện ở giai đoạn (f).
+Kho lưu trữ script tự host cho đội IT/sysadmin: quản lý Bash, PowerShell, Python… có phiên bản
+bất biến, quyền truy cập, quy trình duyệt public, và lệnh one-liner chạy ngay
+(`curl -fsSL … | bash`, `irm … | iex`) kèm kiểm tra SHA-256.
 
-## Phát triển (chỉ cần Docker)
+- [Kiến trúc](#kiến-trúc)
+- [Cài đặt production](#cài-đặt-production)
+- [Tên miền và HTTPS](#tên-miền-và-https)
+- [Cấu hình SMTP](#cấu-hình-smtp) · [SPF/DKIM/DMARC](#email-không-vào-spam-spf-dkim-dmarc)
+- [Nâng cấp phiên bản](#nâng-cấp-phiên-bản)
+- [Backup và restore](#backup-và-restore)
+- [Bảo mật vận hành](#bảo-mật-vận-hành) (SECRET_KEY, HIBP offline, fail2ban/CrowdSec, log)
+- [Phát triển](#phát-triển) · [CI](#ci)
+
+Báo lỗ hổng bảo mật: xem [SECURITY.md](SECURITY.md). Đối chiếu OWASP ASVS L2:
+[docs/ASVS-L2.md](docs/ASVS-L2.md).
+
+## Kiến trúc
+
+```
+                Internet / LAN
+                      │ 80, 443 (TCP + UDP/HTTP3)
+               ┌──────┴──────┐
+               │    caddy    │  HTTPS tự động, HSTS, CSP, giới hạn body, SPA tĩnh,
+               │ (non-root)  │  access log JSON (đã xóa query string)
+               └──┬───────┬──┘
+   SR_DOMAIN      │       │      SR_RAW_DOMAIN
+   /api, /healthz │       │      /r/<slug>[@version]
+            ┌─────┴──┐ ┌──┴─────┐
+            │  app   │ │  raw   │  raw: domain riêng, không đọc/không đặt cookie,
+            │ sr_app │ │ sr_raw │  role DB chỉ đọc đúng các cột cần
+            └───┬────┘ └───┬────┘
+   network `db` │  (internal: không ra Internet, không mở cổng)
+     ┌──────────┼──────────┬──────────────┐
+ ┌───┴────┐ ┌───┴────┐ ┌───┴─────┐  ┌─────┴─────┐
+ │   db   │ │ worker │ │ migrate │  │  backup   │
+ │ PG 16  │ │ email, │ │ Alembic │  │ pg_dump + │
+ │ uid 70 │ │webhook │ │(1 lần)  │  │ age/GPG   │
+ └────────┘ └────────┘ └─────────┘  └───────────┘
+```
+
+- Mọi container chạy **non-root**, `read_only: true`, `cap_drop: [ALL]`,
+  `no-new-privileges`, giới hạn số tiến trình, log Docker xoay vòng.
+- PostgreSQL chỉ nằm trong network `db` (internal). Chỉ Caddy mở cổng ra ngoài.
+- Mỗi service chỉ nhận đúng secret nó cần: mật khẩu `sr_migrator` chỉ có ở `migrate` và
+  `backup`; `raw` không có mật khẩu SMTP; Caddy không có secret nào.
+
+## Cài đặt production
+
+**Yêu cầu:** một máy Linux có Docker Engine 24+ và Docker Compose v2.24+ (không cần cài
+Python/Node trên máy chủ); hai tên miền trỏ về máy này (ví dụ `scripts.example.com` và
+`raw.scripts.example.com`); cổng 80 và 443 mở (khi dùng Let's Encrypt); một tài khoản SMTP.
+
+```bash
+git clone <repo> scriptrepo && cd scriptrepo
+cp .env.example .env && chmod 600 .env
+
+# Sinh secret (chạy 5 lần, dán vào SECRET_KEY, POSTGRES_PASSWORD, MIGRATOR_DB_PASSWORD,
+# APP_DB_PASSWORD, RAW_DB_PASSWORD)
+openssl rand -hex 32
+
+nano .env        # điền các dòng REQUIRED: tên miền, email, SMTP, security.txt
+
+docker compose up -d --build
+docker compose ps                 # app, raw, db: healthy; migrate: Exited (0)
+
+# Tạo admin đầu tiên (hỏi mật khẩu; lần đăng nhập đầu sẽ bắt bật TOTP hoặc passkey)
+docker compose exec app python -m app.cli create-admin --email admin@example.com
+```
+
+Mở `https://<SR_DOMAIN>`, đăng nhập, bật 2FA, rồi vào **Quản trị → Cài đặt** để gửi email thử.
+
+Những thứ cần cất giữ an toàn ngoài máy chủ: file `.env` (đặc biệt `SECRET_KEY`), khóa giải mã
+backup, và (nếu dùng `SR_TLS_MODE=internal`) volume `caddy-data` chứa CA nội bộ.
+
+> Trên máy phát triển, stack dev (`docker-compose.dev.yml`) dùng tên project
+> `scriptrepo-dev` nên không đụng tới stack production (project `scriptrepo`).
+
+## Tên miền và HTTPS
+
+Caddy lo toàn bộ TLS. Chọn chế độ bằng `SR_TLS_MODE` trong `.env`:
+
+| Chế độ | Khi nào dùng | Cần gì |
+|---|---|---|
+| `acme` (mặc định) | Máy chủ có IP public | DNS A/AAAA của **cả hai** tên miền trỏ về máy; cổng 80 và 443 mở từ Internet. Chứng chỉ Let's Encrypt/ZeroSSL tự cấp và tự gia hạn. |
+| `internal` | Chỉ dùng trong LAN | Caddy tự làm CA. Phải cài root CA lên máy client (xem dưới), nếu không `curl`/`irm` sẽ từ chối. |
+| `files` | Có chứng chỉ công ty | Đặt `cert.pem` (kèm chain) và `key.pem` vào `SR_TLS_CERT_DIR` (mặc định `deploy/caddy/certs/`). Chứng chỉ phải có cả hai tên miền (SAN). |
+
+Lấy và cài root CA của chế độ `internal`:
+
+```bash
+docker compose exec caddy cat /data/caddy/pki/authorities/local/root.crt > scriptrepo-ca.crt
+# Debian/Ubuntu
+sudo cp scriptrepo-ca.crt /usr/local/share/ca-certificates/ && sudo update-ca-certificates
+# Windows (PowerShell admin)
+Import-Certificate -FilePath scriptrepo-ca.crt -CertStoreLocation Cert:\LocalMachine\Root
+```
+
+Ghi chú:
+
+- **Tại sao cần hai tên miền?** Raw endpoint phục vụ nội dung do người dùng viết. Đặt ở origin
+  riêng thì cookie phiên (`__Host-`, không có `Domain`) không bao giờ được gửi tới đó, và một
+  script không thể bị trình duyệt hiểu thành trang của ứng dụng.
+- **HSTS** được bật với `max-age=31536000` (1 năm) cho cả hai tên miền. Chỉ thêm
+  `includeSubDomains` trong `deploy/caddy/Caddyfile` khi mọi subdomain của domain cha đều đã
+  có HTTPS.
+- Bên trong container, Caddy nghe cổng 8080/8443 (không cần quyền root); Compose ánh xạ ra
+  80/443. Có thể đổi cổng ngoài bằng `SR_HTTP_PORT`/`SR_HTTPS_PORT`, nhưng Let's Encrypt
+  (HTTP-01) luôn gọi cổng 80, và URL trong one-liner sẽ không có số cổng.
+- **Đứng sau một reverse proxy/CDN khác:** thêm `trusted_proxies static <CIDR>` vào khối
+  `servers` của Caddyfile để log và rate limit thấy IP thật.
+- Giới hạn kích thước request: 4 MB cho `/api` (script tối đa 1 MiB), 1 KB cho phần còn lại.
+- `/.well-known/security.txt` có trên cả hai tên miền, lấy từ `SECURITY_CONTACT` và
+  `SECURITY_TXT_EXPIRES`. **Gia hạn `SECURITY_TXT_EXPIRES` trước khi hết hạn** (tối đa 1 năm),
+  rồi chạy `docker compose up -d caddy`.
+
+## Cấu hình SMTP
+
+Ứng dụng gửi email mời, đặt lại mật khẩu, mã OTP và cảnh báo bảo mật qua hàng đợi (worker
+gửi, tự thử lại). Cấu hình trong `.env`, sau đó chạy `docker compose up -d` và gửi thử ở
+**Quản trị → Cài đặt**.
+
+**Gmail / Google Workspace**
+
+```bash
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_SECURITY=starttls
+SMTP_USER=it-bot@your-domain.com
+SMTP_PASSWORD=abcdefghijklmnop          # App Password 16 ký tự, không phải mật khẩu đăng nhập
+SMTP_FROM=ScriptRepo <it-bot@your-domain.com>
+```
+
+App Password cần bật Xác minh 2 bước cho tài khoản (Google Account → Security → App
+passwords). Workspace có thể dùng SMTP relay (`smtp-relay.gmail.com`, xác thực theo IP)
+thay vì App Password.
+
+**Microsoft 365 / Exchange Online**
+
+```bash
+SMTP_HOST=smtp.office365.com
+SMTP_PORT=587
+SMTP_SECURITY=starttls
+SMTP_USER=scriptrepo@your-domain.com
+SMTP_PASSWORD=...
+SMTP_FROM=ScriptRepo <scriptrepo@your-domain.com>
+```
+
+Phải bật **Authenticated SMTP** cho đúng mailbox đó (Microsoft 365 admin center → Users →
+Mail → Manage email apps), và tenant không được chặn SMTP AUTH bằng Security Defaults hay
+Conditional Access. `SMTP_FROM` phải là chính mailbox đó (hoặc địa chỉ có quyền Send As).
+Nếu tenant đã tắt hẳn Basic Auth cho SMTP, dùng một connector relay theo IP
+(`<tenant>.mail.protection.outlook.com`, cổng 25, `starttls`, không user/password).
+
+**Zimbra**
+
+```bash
+SMTP_HOST=mail.your-domain.com
+SMTP_PORT=587                           # hoặc 465 với SMTP_SECURITY=ssl
+SMTP_SECURITY=starttls
+SMTP_USER=scriptrepo@your-domain.com
+SMTP_PASSWORD=...
+SMTP_FROM=ScriptRepo <scriptrepo@your-domain.com>
+```
+
+Kiểm tra chứng chỉ của máy chủ Zimbra là hợp lệ (ứng dụng xác thực TLS, không bỏ qua lỗi
+chứng chỉ). `SMTP_SECURITY=none` chỉ dùng cho relay nội bộ trên cùng máy/mạng tin cậy.
+
+Lỗi gửi được ghi vào log của `worker` (chỉ loại lỗi, không có nội dung thư hay mật khẩu):
+`docker compose logs worker`.
+
+### Email không vào spam: SPF, DKIM, DMARC
+
+Cấu hình ở DNS của **domain trong `SMTP_FROM`** (ví dụ `your-domain.com`):
+
+| Bản ghi | Ví dụ | Ghi chú |
+|---|---|---|
+| SPF (TXT `@`) | `v=spf1 include:_spf.google.com ~all` | Microsoft 365: `include:spf.protection.outlook.com`; Zimbra/máy chủ riêng: `ip4:<IP máy gửi>` hoặc `mx`. Chỉ được có **một** bản ghi SPF; gộp các `include` vào một dòng. |
+| DKIM (TXT `<selector>._domainkey`) | khóa công khai do nhà cung cấp sinh | Google Admin → Gmail → Authenticate email; Microsoft 365 Defender → Email authentication → DKIM (2 CNAME `selector1`/`selector2`); Zimbra: `/opt/zimbra/libexec/zmdkimkeyutil -a -d your-domain.com`. |
+| DMARC (TXT `_dmarc`) | `v=DMARC1; p=none; rua=mailto:dmarc@your-domain.com` | Bắt đầu bằng `p=none` để theo dõi báo cáo, sau vài tuần chuyển `p=quarantine` rồi `p=reject`. |
+
+Kiểm tra: gửi email thử tới một hộp Gmail → "Show original" phải thấy `SPF: PASS`,
+`DKIM: PASS`, `DMARC: PASS`.
+
+## Nâng cấp phiên bản
+
+Migration chỉ chạy tiến (không có downgrade tự động), nên **luôn backup trước**.
+
+```bash
+cd scriptrepo
+docker compose --profile tools run --rm backup     # 1. backup mã hóa
+git fetch --tags && git checkout <phiên bản mới>   # 2. lấy code mới; đọc ghi chú phát hành
+diff .env.example .env                             # 3. biến mới? thêm vào .env
+docker compose build --pull                        # 4. build lại, lấy bản vá mới nhất của base image
+docker compose up -d                               # 5. migrate chạy trước, app/raw/worker chờ nó xong
+docker compose ps && docker compose logs migrate   # 6. kiểm tra
+docker compose exec app python -m app.cli verify-audit
+```
+
+Nếu `migrate` lỗi, app/raw/worker không khởi động phiên bản mới; xem
+`docker compose logs migrate`. Muốn quay lại: `git checkout <phiên bản cũ>`, restore backup
+vừa tạo (mục dưới, `--replace`), rồi `docker compose up -d --build`.
+
+Nâng cấp PostgreSQL bản vá (16.x → 16.y) chỉ cần đổi tag trong `deploy/postgres/Dockerfile`.
+Nâng major (16 → 17) cần dump/restore: backup, đổi image, xóa volume `db-data`, khởi động
+(init tạo lại role), restore.
+
+## Backup và restore
+
+`docker compose --profile tools run --rm backup` chạy `pg_dump` (định dạng custom) và
+**mã hóa ngay trong pipe** bằng age hoặc GPG: bản rõ không bao giờ được ghi xuống đĩa. Kết quả
+nằm trong `./backups/` (`BACKUP_DIR`), kèm file `.sha256`.
+
+### Chuẩn bị khóa (một lần, trên máy của bạn, không phải máy chủ)
+
+age (khuyên dùng):
+
+```bash
+docker run --rm -v "$PWD:/k" --user "$(id -u)" scriptrepo-backup:local age-keygen -o /k/scriptrepo-backup.key
+# In ra "Public key: age1...". Cất scriptrepo-backup.key vào password manager/két, KHÔNG để trên máy chủ.
+```
+
+Đặt khóa công khai vào `.env`: `BACKUP_AGE_RECIPIENTS=age1...` (có thể nhiều khóa, cách nhau
+bằng dấu cách, ví dụ một khóa cho mỗi người giữ backup). Image `scriptrepo-backup` được tạo
+khi chạy `docker compose --profile tools build backup`.
+
+GPG: xuất khóa công khai `gpg --export --armor backup@example.com > deploy/backup/keys/backup.asc`
+và đặt `BACKUP_GPG_RECIPIENT=backup@example.com`.
+
+Đặt `BACKUP_UID`/`BACKUP_GID` bằng `id -u`/`id -g` của người dùng sở hữu thư mục backup.
+
+### Chạy định kỳ
+
+```bash
+# crontab -e (người dùng có quyền docker): 02:15 hằng ngày
+15 2 * * * cd /opt/scriptrepo && docker compose --profile tools run --rm backup >> backups/backup.log 2>&1
+```
+
+Xoay vòng kiểu ông-cha-con: giữ bản mới nhất của mỗi ngày trong `BACKUP_KEEP_DAILY` (7) ngày
+gần nhất, mỗi tuần trong `BACKUP_KEEP_WEEKLY` (4) tuần, mỗi tháng trong `BACKUP_KEEP_MONTHLY`
+(6) tháng; bản cũ hơn bị xóa. Hãy đồng bộ `backups/` sang nơi khác (NAS, object storage,
+rclone…): file đã mã hóa nên có thể để ở nơi không tin cậy hoàn toàn.
+
+Ngoài database, cần backup riêng: `.env`, và volume `caddy-data` nếu dùng CA nội bộ
+(`docker run --rm -v scriptrepo_caddy-data:/d -v "$PWD:/o" alpine tar czf /o/caddy-data.tgz -C /d .`).
+
+### Kiểm tra restore (nên làm hằng tháng)
+
+Restore vào một database tạm `scriptrepo_restore_test`, không đụng dữ liệu đang chạy:
+
+```bash
+docker compose --profile tools run --rm \
+  -v /đường/dẫn/scriptrepo-backup.key:/restore/identity.txt:ro \
+  backup restore.sh /backups/scriptrepo-20250101T021500Z.dump.age
+# In số user/script/version/audit đã khôi phục. Sau đó kiểm tra chuỗi hash của audit log:
+docker compose run --rm --no-deps \
+  -e DATABASE_URL="postgresql+psycopg://sr_app:$(grep ^APP_DB_PASSWORD= .env | cut -d= -f2)@db:5432/scriptrepo_restore_test" \
+  app python -m app.cli verify-audit                # phải in "audit log OK"
+```
+
+Với GPG, mount khóa bí mật (`gpg --export-secret-keys --armor`) vào `/restore/private.asc`.
+Dọn dẹp: `docker compose exec db psql -U postgres -c 'DROP DATABASE scriptrepo_restore_test'`.
+
+### Khôi phục thật
+
+```bash
+docker compose stop app raw worker caddy
+docker compose --profile tools run --rm -v /đường/dẫn/key:/restore/identity.txt:ro \
+  backup restore.sh /backups/<file>.dump.age scriptrepo --replace
+docker compose up -d
+docker compose exec app python -m app.cli verify-audit
+```
+
+Restore vào máy chủ mới: cài như mục Cài đặt với **cùng `.env`** (cùng `SECRET_KEY`, nếu không
+mọi TOTP/recovery code sẽ hỏng; cùng mật khẩu DB), chạy `docker compose up -d db`, rồi restore
+như trên.
+
+## Bảo mật vận hành
+
+### SECRET_KEY
+
+`SECRET_KEY` dẫn xuất (HKDF) các khóa dùng để: mã hóa secret TOTP (AES-GCM), băm recovery code
+và mã OTP email (HMAC), ký CSRF token, tạo dấu vân tay thiết bị.
+Phiên đăng nhập, API token, share link, passkey và audit log **không** phụ thuộc vào nó.
+
+Đổi `SECRET_KEY` sẽ làm: mọi ứng dụng TOTP đã đăng ký và mọi recovery code **mất hiệu lực**;
+mã OTP email đang chờ hết hiệu lực; mọi người phải tải lại trang (CSRF); email "đăng nhập từ
+thiết bị mới" gửi lại một lần. Hiện chưa có cơ chế xoay khóa tự động. Chỉ đổi khi nghi bị lộ, theo
+trình tự:
+
+1. Bảo đảm ít nhất một admin có **passkey** (không phụ thuộc `SECRET_KEY`).
+2. Đổi `SECRET_KEY` trong `.env`, `docker compose up -d`.
+3. Admin đăng nhập bằng passkey, vào **Quản trị → Người dùng → Reset 2FA** cho những người
+   dùng TOTP; họ đăng ký lại ở lần đăng nhập tiếp theo.
+
+### Have I Been Pwned khi không có Internet
+
+`HIBP_ENABLED=false` (mặc định). Khi bật, máy chủ gửi 5 ký tự đầu của SHA-1 mật khẩu tới
+`api.pwnedpasswords.com` (k-anonymity: không lộ mật khẩu). Nếu không kết nối được, kiểm tra
+được **bỏ qua** (không chặn đổi mật khẩu). Ở mạng không có Internet hãy để `false`; các kiểm tra
+khác (độ dài ≥ 12, không chứa email, không trùng 5 mật khẩu gần nhất) vẫn áp dụng.
+
+### Giới hạn admin theo mạng
+
+`ADMIN_ALLOWED_CIDRS=10.0.0.0/8,192.168.1.0/24` chặn mọi API quản trị từ ngoài các dải này.
+IP lấy từ `X-Forwarded-For` **chỉ khi** kết nối đến từ Caddy (`SR_EDGE_SUBNET`).
+
+### Log
+
+- App, raw, worker: log JSON ra stdout (`docker compose logs`), tự che các trường có tên như
+  password/token/otp/secret/cookie, chỉ ghi đường dẫn (không ghi query string).
+- Caddy: `/var/log/caddy/access.log` (volume `caddy-logs`), JSON, xoay vòng 50 MiB × 10.
+  Query string được thay bằng `?[REDACTED]`; header `Referer`, `Cookie`, `Authorization`,
+  `Set-Cookie` bị xóa khỏi log. Share token (`?t=…`) và token đặt lại mật khẩu không bao giờ
+  xuất hiện trong log.
+- Audit log trong DB: chỉ ghi thêm (role `sr_app` không có UPDATE/DELETE), có chuỗi hash;
+  kiểm tra bằng `docker compose exec app python -m app.cli verify-audit`.
+
+### fail2ban
+
+Ứng dụng đã tự khóa tài khoản (5 lần sai) và giới hạn theo IP. fail2ban thêm lệnh chặn ở tầng
+firewall cho IP cứ tiếp tục thử. Có sẵn filter đọc access log JSON của Caddy:
+
+- `scriptrepo-auth`: 401/403/429 trên `/api/auth/login…`, `reauth`, `password/forgot|reset`,
+  `invite/accept`; 10 lần trong 15 phút → chặn 1 giờ.
+- `scriptrepo-raw`: 401/404/410/429 trên `/r/…` (dò slug/token); 40 lần trong 10 phút → chặn 1 giờ.
+
+Chạy fail2ban dạng container (không cần cài lên máy chủ):
+
+```bash
+docker compose -f docker-compose.yml -f deploy/fail2ban/compose.yml up -d
+docker compose -f docker-compose.yml -f deploy/fail2ban/compose.yml exec fail2ban fail2ban-client status scriptrepo-auth
+```
+
+Lệnh chặn nằm trong chain `DOCKER-USER` (traffic tới container không đi qua `INPUT`). Thêm
+mạng của bạn vào `ignoreip` trong `deploy/fail2ban/jail.d/scriptrepo.local`. Nếu đã có fail2ban
+trên máy chủ: chép `deploy/fail2ban/filter.d/*` và `jail.d/*` vào `/etc/fail2ban/`, đặt `logpath`
+là đường dẫn volume (`docker volume inspect scriptrepo_caddy-logs -f '{{.Mountpoint}}'`)
++ `/access.log`. Kiểm tra filter:
+`fail2ban-regex <access.log> deploy/fail2ban/filter.d/scriptrepo-auth.conf`.
+
+### CrowdSec
+
+Thay cho fail2ban: `docker compose -f docker-compose.yml -f deploy/crowdsec/compose.yml up -d`
+chạy agent CrowdSec đọc cùng access log (collection `crowdsecurity/caddy`, cấu hình
+`deploy/crowdsec/acquis.yaml`). Quyết định chặn cần một bouncer, ví dụ
+`crowdsec-firewall-bouncer` trên máy chủ, đăng ký bằng
+`docker compose … exec crowdsec cscli bouncers add host-firewall`.
+
+### Danh sách kiểm tra khi triển khai
+
+- [ ] `.env` quyền 600, có bản sao an toàn ngoài máy chủ; secret sinh ngẫu nhiên.
+- [ ] Cả hai tên miền có HTTPS hợp lệ; `curl -I https://<SR_DOMAIN>` có `strict-transport-security`.
+- [ ] Admin đầu tiên đã bật TOTP **và** passkey; có ít nhất hai admin để duyệt public chéo.
+- [ ] Gửi email thử thành công; SPF/DKIM/DMARC pass.
+- [ ] Backup chạy theo lịch, đã thử restore và `verify-audit` OK.
+- [ ] `SECURITY_TXT_EXPIRES` còn hạn; fail2ban hoặc CrowdSec đang chạy.
+- [ ] Theo dõi cập nhật: `git pull` + `docker compose build --pull && docker compose up -d`
+      định kỳ (bản vá base image).
+
+## Phát triển
+
+Chỉ cần Docker.
 
 ```bash
 # DB + Mailpit
 docker compose -f docker-compose.dev.yml up -d db mailpit
-# API (http://localhost:8000), worker gửi email, SPA (http://localhost:5173)
-docker compose -f docker-compose.dev.yml up app worker frontend
+# API (http://localhost:8000), raw (http://localhost:8001), worker, SPA (http://localhost:5173)
+docker compose -f docker-compose.dev.yml up app raw worker frontend
 
 # Tạo admin đầu tiên
 docker compose -f docker-compose.dev.yml exec app python -m app.cli create-admin --email admin@example.com
 
-# Test backend (PostgreSQL thật, role ít quyền giống production)
+# Test backend (PostgreSQL thật, role ít quyền giống production) + lint
 docker compose -f docker-compose.dev.yml run --rm backend-test
+docker compose -f docker-compose.dev.yml run --rm --no-deps backend-test ruff check .
 # Test frontend
-docker compose -f docker-compose.dev.yml run --rm frontend sh -c "corepack enable && pnpm test"
+docker compose -f docker-compose.dev.yml run --rm --no-deps frontend sh -c "corepack enable && pnpm typecheck && pnpm test"
 ```
 
 Mailpit (xem email dev): http://localhost:8025
@@ -37,12 +396,30 @@ Rồi chạy `docker compose -f docker-compose.dev.yml up -d --force-recreate ap
 Khi đó chỉ truy cập được qua đúng URL này, kể cả từ chính máy chủ. HTTP thường gửi cookie phiên
 không mã hóa; passkey cần HTTPS và tên miền. Mailpit vẫn chỉ mở trên localhost.
 
-## Database roles
+### Database roles
 
 | Role | Quyền |
 |---|---|
-| `sr_migrator` | Chủ schema, chỉ dùng để chạy Alembic |
+| `sr_migrator` | Chủ schema, chỉ dùng để chạy Alembic (service `migrate`) và backup |
 | `sr_app` | DML, không DDL; `audit_log` chỉ INSERT/SELECT |
-| `sr_raw` | Raw endpoint (service `raw`, cổng 8001): chỉ đọc đúng các cột cần (không đọc được hash mật khẩu, secret TOTP), cập nhật bộ đếm, ghi hàng đợi cảnh báo |
+| `sr_raw` | Raw endpoint (service `raw`): chỉ đọc đúng các cột cần (không đọc được hash mật khẩu, secret TOTP), cập nhật bộ đếm, ghi hàng đợi cảnh báo |
 
 Không role nào là superuser. Xem `deploy/postgres/init/01-roles.sh`.
+
+## CI
+
+`.github/workflows/ci.yml` chạy trên mỗi push/PR và hằng tuần:
+
+| Job | Công cụ |
+|---|---|
+| Backend | pytest trên PostgreSQL 16 (qua `docker-compose.dev.yml`), ruff |
+| Frontend | `tsc`, Vitest + Testing Library, build |
+| SAST | Bandit, Semgrep (Python, TS/React, Dockerfile, compose, secrets) |
+| Dependency | pip-audit (từ `uv.lock`), pnpm audit |
+| Secrets | gitleaks trên toàn bộ lịch sử git (`.gitleaks.toml`) |
+| Images | build 4 image + Trivy (lỗ hổng HIGH/CRITICAL có bản vá → fail; `.trivyignore` có lý do) + Trivy config |
+| DAST | OWASP ZAP baseline trên stack production thật (TLS nội bộ), cả hai tên miền (`.zap/rules.tsv`) |
+
+Dependabot (`.github/dependabot.yml`) đề xuất cập nhật hằng tuần cho uv, npm, Docker image,
+compose và GitHub Actions. Mọi phiên bản được ghim trong `uv.lock`, `pnpm-lock.yaml` và tag
+image cụ thể.

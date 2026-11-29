@@ -1,0 +1,25 @@
+# Optional fail2ban sidecar reading Caddy's access log and banning in DOCKER-USER.
+#   docker compose -f docker-compose.yml -f deploy/fail2ban/compose.yml up -d
+# (paths are relative to the repository root, the directory of the first file)
+services:
+  fail2ban:
+    image: crazymax/fail2ban:1.1.0
+    restart: unless-stopped
+    # Needs the host network namespace and NET_ADMIN to manage the host firewall.
+    network_mode: host
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, NET_RAW]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      TZ: UTC
+      F2B_LOG_TARGET: STDOUT
+      F2B_DB_PURGE_AGE: 30d
+    volumes:
+      - caddy-logs:/var/log/caddy:ro
+      - ./deploy/fail2ban/jail.d:/data/jail.d:ro
+      - ./deploy/fail2ban/filter.d:/data/filter.d:ro
+      - fail2ban-data:/data/db
+    depends_on: [caddy]
+
+volumes:
+  fail2ban-data:

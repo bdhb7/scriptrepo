@@ -1,0 +1,215 @@
+# ScriptRepo production stack.
+#
+#   cp .env.example .env && nano .env      # fill in every REQUIRED value
+#   docker compose up -d --build
+#   docker compose exec app python -m app.cli create-admin --email you@example.com
+#
+# Services: caddy (HTTPS, SPA, reverse proxy) -> app (API) / raw (raw scripts)
+#           worker (email + webhook outbox, cleanup), migrate (one-shot Alembic), db.
+# Networks: `db` is internal (no route to the outside, nothing published); only caddy
+#           publishes ports. Each service receives only the secrets it needs.
+# Hardening: every long-running container is non-root, read-only root filesystem,
+#           all capabilities dropped, no-new-privileges, pids limit, rotated logs.
+
+name: scriptrepo
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 256
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+x-backend-image: &backend-image
+  image: scriptrepo-backend:${SR_IMAGE_TAG:-local}
+  build: { context: ./backend, target: prod }
+
+# Settings shared by app / raw / worker. Non-secret values have defaults; secrets must be
+# set in .env (compose refuses to start when a `:?` variable is missing).
+x-backend-env: &backend-env
+  ENV: prod
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+  PUBLIC_BASE_URL: https://${SR_DOMAIN:?set SR_DOMAIN in .env}
+  RAW_BASE_URL: https://${SR_RAW_DOMAIN:?set SR_RAW_DOMAIN in .env}
+  COOKIE_SECURE: "true"
+  # Only Caddy (on the edge network) may set X-Forwarded-For.
+  TRUSTED_PROXIES: ${SR_EDGE_SUBNET:-172.31.240.0/24}
+  ADMIN_ALLOWED_CIDRS: ${ADMIN_ALLOWED_CIDRS:-}
+  SESSION_IDLE_MINUTES: ${SESSION_IDLE_MINUTES:-30}
+  SESSION_ABSOLUTE_HOURS: ${SESSION_ABSOLUTE_HOURS:-12}
+  HIBP_ENABLED: ${HIBP_ENABLED:-false}
+  ALLOW_SELF_APPROVAL: ${ALLOW_SELF_APPROVAL:-false}
+  WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-}
+  RAW_RATE_LIMIT_PER_MINUTE: ${RAW_RATE_LIMIT_PER_MINUTE:-120}
+  RAW_FAIL_ALERT_THRESHOLD: ${RAW_FAIL_ALERT_THRESHOLD:-30}
+
+# Outgoing mail and admin webhooks (app sends the SMTP test mail; worker drains the outbox).
+x-mail-env: &mail-env
+  SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST in .env}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_FROM: ${SMTP_FROM:?set SMTP_FROM in .env}
+  WEBHOOK_SLACK_URL: ${WEBHOOK_SLACK_URL:-}
+  WEBHOOK_TEAMS_URL: ${WEBHOOK_TEAMS_URL:-}
+  WEBHOOK_TELEGRAM_BOT_TOKEN: ${WEBHOOK_TELEGRAM_BOT_TOKEN:-}
+  WEBHOOK_TELEGRAM_CHAT_ID: ${WEBHOOK_TELEGRAM_CHAT_ID:-}
+
+x-healthcheck: &http-health
+  interval: 30s
+  timeout: 5s
+  start_period: 20s
+  retries: 3
+
+services:
+  caddy:
+    <<: *hardening
+    image: scriptrepo-caddy:${SR_IMAGE_TAG:-local}
+    build: { context: ., dockerfile: deploy/caddy/Dockerfile }
+    environment:
+      SR_DOMAIN: ${SR_DOMAIN}
+      SR_RAW_DOMAIN: ${SR_RAW_DOMAIN}
+      SR_TLS_MODE: ${SR_TLS_MODE:-acme}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+      SECURITY_CONTACT: ${SECURITY_CONTACT:?set SECURITY_CONTACT in .env}
+      SECURITY_TXT_EXPIRES: ${SECURITY_TXT_EXPIRES:?set SECURITY_TXT_EXPIRES in .env}
+    ports:
+      - "${SR_BIND:-0.0.0.0}:${SR_HTTP_PORT:-80}:8080"
+      - "${SR_BIND:-0.0.0.0}:${SR_HTTPS_PORT:-443}:8443"
+      - "${SR_BIND:-0.0.0.0}:${SR_HTTPS_PORT:-443}:8443/udp" # HTTP/3
+    volumes:
+      - caddy-data:/data # certificates and ACME account: back this up too
+      - caddy-config:/config
+      - caddy-logs:/var/log/caddy # read by fail2ban / CrowdSec
+      - ${SR_TLS_CERT_DIR:-./deploy/caddy/certs}:/certs:ro # only used with SR_TLS_MODE=files
+    networks: [edge]
+    depends_on:
+      app: { condition: service_healthy }
+      raw: { condition: service_healthy }
+
+  app:
+    <<: [*hardening, *backend-image]
+    environment:
+      <<: [*backend-env, *mail-env]
+      DATABASE_URL: postgresql+psycopg://sr_app:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@db:5432/scriptrepo
+    healthcheck:
+      <<: *http-health
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz', timeout=4)"]
+    networks: [edge, db]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  raw:
+    <<: [*hardening, *backend-image]
+    command: ["uvicorn", "app.raw:create_app", "--factory", "--host", "0.0.0.0", "--port", "8001",
+              "--no-proxy-headers", "--no-server-header", "--no-access-log"]
+    environment:
+      <<: *backend-env
+      # Least-privilege role: column-level SELECT, counters, alert queues. No SMTP secrets.
+      DATABASE_URL: postgresql+psycopg://sr_raw:${RAW_DB_PASSWORD:?set RAW_DB_PASSWORD in .env}@db:5432/scriptrepo
+    healthcheck:
+      <<: *http-health
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8001/healthz', timeout=4)"]
+    networks: [edge, db]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    <<: [*hardening, *backend-image]
+    command: ["python", "-m", "app.worker"]
+    environment:
+      <<: [*backend-env, *mail-env]
+      DATABASE_URL: postgresql+psycopg://sr_app:${APP_DB_PASSWORD}@db:5432/scriptrepo
+    # `egress` gives it a route to the SMTP server and webhook endpoints.
+    networks: [egress, db]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # One-shot: applies migrations with the schema-owner role, then exits. Only this service
+  # ever sees the migrator password. Re-run on every upgrade (`docker compose up -d`).
+  migrate:
+    <<: [*hardening, *backend-image]
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    environment:
+      MIGRATOR_DATABASE_URL: postgresql+psycopg://sr_migrator:${MIGRATOR_DB_PASSWORD:?set MIGRATOR_DB_PASSWORD in .env}@db:5432/scriptrepo
+    networks: [db]
+    depends_on:
+      db: { condition: service_healthy }
+
+  db:
+    <<: *hardening
+    image: scriptrepo-postgres:${SR_IMAGE_TAG:-local}
+    build: { context: ./deploy/postgres }
+    # Run directly as the image's postgres user (uid 70): no root, no setuid helpers.
+    user: "70:70"
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /var/run/postgresql:size=1m,mode=1777
+    shm_size: 256m
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      MIGRATOR_DB_PASSWORD: ${MIGRATOR_DB_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      RAW_DB_PASSWORD: ${RAW_DB_PASSWORD}
+      SR_DATABASES: scriptrepo
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --data-checksums
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d scriptrepo"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks: [db]
+
+  # Encrypted backups: `docker compose --profile tools run --rm backup` (see README).
+  backup:
+    build: { context: ./deploy/backup }
+    image: scriptrepo-backup:${SR_IMAGE_TAG:-local}
+    profiles: [tools]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    user: "${BACKUP_UID:-1000}:${BACKUP_GID:-1000}"
+    environment:
+      PGHOST: db
+      PGDATABASE: scriptrepo
+      # The schema owner can read every table; restores use the superuser.
+      PGUSER: sr_migrator
+      PGPASSWORD: ${MIGRATOR_DB_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_AGE_RECIPIENTS: ${BACKUP_AGE_RECIPIENTS:-}
+      BACKUP_GPG_RECIPIENT: ${BACKUP_GPG_RECIPIENT:-}
+      BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-7}
+      BACKUP_KEEP_WEEKLY: ${BACKUP_KEEP_WEEKLY:-4}
+      BACKUP_KEEP_MONTHLY: ${BACKUP_KEEP_MONTHLY:-6}
+    volumes:
+      - ${BACKUP_DIR:-./backups}:/backups
+      - ${BACKUP_KEYS_DIR:-./deploy/backup/keys}:/keys:ro
+    networks: [db]
+    depends_on:
+      db: { condition: service_healthy }
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: ${SR_EDGE_SUBNET:-172.31.240.0/24}
+  egress: {}
+  db:
+    internal: true
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:
+  caddy-logs:

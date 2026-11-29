@@ -1,0 +1,8 @@
+# CrowdSec acquisition for ScriptRepo's Caddy access log (alternative to fail2ban).
+# Mount the caddy-logs volume read-only at /var/log/caddy in the crowdsec container and
+# install the collection:  cscli collections install crowdsecurity/caddy
+# See README > CrowdSec for the compose snippet and the firewall bouncer.
+filenames:
+  - /var/log/caddy/access.log
+labels:
+  type: caddy

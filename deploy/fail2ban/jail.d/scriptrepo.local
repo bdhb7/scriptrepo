@@ -1,0 +1,27 @@
+# fail2ban jails for ScriptRepo. Caddy runs in Docker, so bans must go into the
+# DOCKER-USER chain (INPUT does not see traffic forwarded to containers).
+# Adjust logpath to the caddy-logs volume, see README > fail2ban.
+[DEFAULT]
+banaction = iptables-allports[chain="DOCKER-USER"]
+# Your own admin networks, never banned.
+ignoreip = 127.0.0.1/8 ::1
+
+[scriptrepo-auth]
+enabled  = true
+filter   = scriptrepo-auth
+logpath  = /var/log/caddy/access.log
+backend  = polling
+# The app locks an account after 5 failures and an IP after 30 in 15 minutes;
+# fail2ban adds a network-level ban on top for persistent offenders.
+maxretry = 10
+findtime = 15m
+bantime  = 1h
+
+[scriptrepo-raw]
+enabled  = true
+filter   = scriptrepo-raw
+logpath  = /var/log/caddy/access.log
+backend  = polling
+maxretry = 40
+findtime = 10m
+bantime  = 1h

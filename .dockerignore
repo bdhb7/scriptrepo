@@ -1,0 +1,10 @@
+# Build context for deploy/caddy/Dockerfile (repository root).
+**/node_modules
+**/.pnpm-store
+frontend/dist
+backend
+backups
+.git
+.env
+*.age
+*.gpg

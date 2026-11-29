@@ -1,6 +1,6 @@
 # ScriptRepo — Product Design & Requirements (PDR)
 
-> Trạng thái: bản nháp · Cập nhật: 2026-11-28 · Nhánh: `main` (sau giai đoạn e)
+> Trạng thái: bản nháp · Cập nhật: 2026-11-29 · Nhánh: `main` (sau giai đoạn f)
 
 ## 1. Tổng quan
 
@@ -25,7 +25,8 @@ cao, có thể tải trực tiếp (`curl … | sh`) qua một raw endpoint tác
 - **Backend:** Python, FastAPI, SQLAlchemy 2, Alembic, PostgreSQL 16 (psycopg 3).
 - **Worker:** tiến trình riêng gửi email từ bảng outbox.
 - **Frontend:** React + TypeScript (Vite, pnpm), i18n vi/en, dark mode.
-- **Hạ tầng:** Docker Compose; Mailpit cho môi trường dev.
+- **Hạ tầng:** Docker Compose (Caddy làm reverse proxy + HTTPS, container non-root/read-only);
+  Mailpit cho môi trường dev.
 - **Hai origin:** `PUBLIC_BASE_URL` (SPA + API) và `RAW_BASE_URL` (phục vụ nội dung script thô,
   tách origin để cô lập cookie/phiên).
 - **Role DB tối thiểu quyền** (không role nào là superuser):
@@ -41,8 +42,8 @@ cao, có thể tải trực tiếp (`curl … | sh`) qua một raw endpoint tác
 | (b) | 2FA, đặt lại mật khẩu, đổi email, cảnh báo bảo mật | ✅ Hoàn thành (`5dcac46`) |
 | (c) | Quản lý script: CRUD, phiên bản bất biến, diff, rollback, tìm kiếm, quét secret | ✅ Hoàn thành |
 | (d) | Visibility/chia sẻ, share link, raw endpoint, one-liner, API token, bộ đếm, duyệt public | ✅ Hoàn thành |
-| (e) | Hoàn thiện UI + dark mode (theo spec gốc) | ✅ Hoàn thành |
-| (f) | Production: `docker-compose.yml`, tài liệu cài đặt, SMTP, HTTPS, nâng cấp, backup | ⏳ Đã lên lịch |
+| (e) | Hoàn thiện UI + dark mode (theo spec gốc) | ✅ Hoàn thành (`fb3cae1`) |
+| (f) | Production: `docker-compose.yml`, tài liệu cài đặt, SMTP, HTTPS, nâng cấp, backup, CI bảo mật | ✅ Hoàn thành |
 
 Nội dung (c), (d), (f) lấy từ các ghi chú trong code và README:
 - `backend/app/api/admin.py:261`: chuyển quyền sở hữu script khi xóa user (c).
@@ -144,10 +145,37 @@ Nội dung (c), (d), (f) lấy từ các ghi chú trong code và README:
 - **Khác:** trang 404, error boundary, tiêu đề tab theo trang, skip link, favicon, quay lại đúng
   trang sau khi đăng nhập (chỉ đường dẫn nội bộ), nút có viền focus cho bàn phím.
 
-### 3.6 Chất lượng
-- **Test backend:** 266 test pytest (raw endpoint chạy bằng đúng role `sr_raw`) chạy trên PostgreSQL thật, dùng role ít quyền giống
+### 3.6 Giai đoạn (f): Production
+- **`docker-compose.yml`:** Caddy (HTTPS tự động: ACME / CA nội bộ / chứng chỉ riêng; HSTS, CSP,
+  giới hạn body, SPA tĩnh, `security.txt`), `app`, `raw`, `worker`, `migrate` (chạy một lần bằng
+  role chủ schema), `db` (image tự build, đã vá, bỏ `gosu`), `backup` (profile `tools`).
+- **Harden:** mọi container non-root, `read_only`, `cap_drop: ALL`, `no-new-privileges`, pids
+  limit, log xoay vòng; network `db` internal; mỗi service chỉ nhận secret cần thiết; compose từ
+  chối khởi động nếu thiếu secret.
+- **Log:** access log Caddy dạng JSON, thay query string bằng `?[REDACTED]`, xóa `Referer`,
+  `Cookie`, `Authorization`, `Set-Cookie`; uvicorn tắt access log (app tự log đường dẫn).
+- **Backup:** `pg_dump` mã hóa trong pipe bằng age/GPG, file `.sha256`, xoay vòng ngày/tuần/tháng;
+  `restore.sh` khôi phục vào DB tạm (mặc định) hoặc thay production (`--replace`), rồi `verify-audit`.
+- **Chống dò quét:** filter fail2ban (đã thử bằng `fail2ban-regex` trên log thật) + compose
+  sidecar; ví dụ CrowdSec.
+- **CI (GitHub Actions):** pytest + ruff, Vitest + build, Bandit, Semgrep, pip-audit, pnpm audit,
+  gitleaks (toàn bộ lịch sử), Trivy (image + config), ZAP baseline trên stack production thật.
+  Dependabot cho uv, npm, Docker, compose, Actions.
+- **Tài liệu:** README (cài đặt, HTTPS, SMTP Gmail/M365/Zimbra, SPF/DKIM/DMARC, nâng cấp,
+  backup/restore, SECRET_KEY, HIBP offline, fail2ban/CrowdSec), `.env.example` có chú thích,
+  `SECURITY.md`, `docs/ASVS-L2.md`.
+- **Sửa trong lúc làm:** nâng dnspython, react-router, vite, vitest, i18next (lỗ hổng đã công bố);
+  nâng base image; sửa cú pháp SQLAlchemy 2.1 đã lỗi thời (`ARRAY.any()`, toán tử tùy chỉnh)
+  trong tìm kiếm; stack dev đổi tên project thành `scriptrepo-dev`.
+
+### 3.7 Chất lượng
+- **Test backend:** 267 test pytest (raw endpoint chạy bằng đúng role `sr_raw`) chạy trên PostgreSQL thật, dùng role ít quyền giống
   production (auth, mfa, webauthn, audit, invite, reset…).
 - **Test frontend:** 29 test Vitest, gồm test component bằng Testing Library (toast copy, hộp xác nhận, one-liner, theme, danh sách script).
+- **Smoke test production:** stack `docker-compose.yml` thật với TLS nội bộ: đăng nhập + TOTP,
+  raw qua Bearer/share link, header raw, giới hạn body (413), log không chứa token, backup →
+  restore → `verify-audit` OK.
+- **Quét bảo mật:** Bandit, Semgrep, pip-audit, pnpm audit, gitleaks, Trivy: sạch; ZAP: 0 FAIL.
 - **Migration:** `0001_auth_core` … `0004_sharing_raw`.
 
 ## 4. Yêu cầu cho các giai đoạn đã lên lịch
@@ -180,7 +208,7 @@ Theo spec gốc: giao diện đơn giản, responsive; Light/Dark/System nhớ l
 tìm kiếm; badge ngôn ngữ/visibility; trang chi tiết với one-liner ở trên cùng; vi/en (mặc định vi).
 Các ý ở mục 5 là ứng viên cho sau (f).
 
-### 4.4 Giai đoạn (f): Production
+### 4.4 Giai đoạn (f): Production (đã xong, xem 3.6)
 - Thêm `docker-compose.yml` production: image backend multi-stage, frontend build tĩnh,
   reverse proxy.
 - Viết tài liệu cài đặt, cấu hình SMTP, HTTPS (TLS, HSTS), quy trình nâng cấp (migration).
@@ -226,7 +254,11 @@ Các ý ở mục 5 là ứng viên cho sau (f).
   hưởng tới model chia sẻ script.
 - **Raw endpoint và thực thi qua pipe:** `curl | sh` có rủi ro chuỗi cung ứng. Nên ưu tiên ký số
   hoặc checksum.
-- **`SECRET_KEY`:** khóa này dẫn xuất ra khóa mã hóa TOTP, nên đổi khóa sẽ làm hỏng TOTP đã
-  đăng ký. Cần có quy trình xoay khóa (key rotation) trước khi lên production.
-- **HIBP:** mặc định tắt và bỏ qua nếu không kết nối được. Cần ghi rõ trong tài liệu (f) cho môi
-  trường không có internet.
+- **`SECRET_KEY`:** khóa này dẫn xuất ra khóa mã hóa TOTP, nên đổi khóa sẽ làm hỏng TOTP và
+  recovery code đã đăng ký. README có quy trình thủ công (dựa vào passkey + reset 2FA); xoay khóa
+  không gián đoạn (`SECRET_KEY_PREVIOUS`) vẫn chưa làm.
+- **HIBP:** mặc định tắt và bỏ qua nếu không kết nối được; đã ghi trong README cho môi trường
+  không có internet.
+- **ASVS L2:** các mục chưa đạt và một phần được liệt kê trong `docs/ASVS-L2.md` (nút hiện mật
+  khẩu, đồng hồ đo độ mạnh, SBOM, `style-src 'unsafe-inline'`…).
+- **Ký script (minisign, `.sig`)**: tùy chọn trong spec, chưa làm.

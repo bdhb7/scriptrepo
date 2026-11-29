@@ -16,7 +16,7 @@ def _is_trusted(addr: str) -> bool:
 def client_ip(request: Request) -> str:
     """Real client IP. X-Forwarded-For is honoured only when the peer is a trusted proxy;
     we walk the chain right-to-left and return the first untrusted hop."""
-    peer = request.client.host if request.client else "0.0.0.0"  # noqa: S104
+    peer = request.client.host if request.client else "0.0.0.0"  # noqa: S104  # nosec B104
     if not _is_trusted(peer):
         return peer
     xff = request.headers.get("x-forwarded-for")

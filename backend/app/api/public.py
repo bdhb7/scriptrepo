@@ -5,7 +5,7 @@ version (the owner chose to share it). Nothing here reads or requires a session.
 """
 
 from fastapi import APIRouter, Query, Request
-from sqlalchemy import func, select
+from sqlalchemy import any_, func, or_, select
 
 from app.api.deps import DB
 from app.api.errors import ApiError
@@ -66,13 +66,16 @@ def list_public(
     if language:
         stmt = stmt.where(Script.language == language)
     if tag:
-        stmt = stmt.where(Script.tags.any(fold(tag)))
+        stmt = stmt.where(fold(tag) == any_(Script.tags))
     rank = None
     if q and q.strip():
         # Searches name/tags/description only: unapproved content must not be searchable.
         folded = fold(q.strip())[:200]
-        stmt = stmt.where(Script.search_name.op("%>")(folded) | Script.search_name.contains(folded)
-                          | Script.tags.any(folded))
+        stmt = stmt.where(or_(
+            Script.search_name.op("%>", is_comparison=True)(folded),  # pg_trgm word similarity
+            Script.search_name.contains(folded),
+            folded == any_(Script.tags),
+        ))
         rank = func.word_similarity(folded, Script.search_name)
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     order = [rank.desc()] if rank is not None else [Script.updated_at.desc()]

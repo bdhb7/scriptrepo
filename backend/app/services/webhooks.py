@@ -66,6 +66,7 @@ def _request(channel: str, text: str) -> urllib.request.Request:
 def send(channel: str, text: str) -> None:
     """Raises on failure. Error messages never include the URL."""
     req = _request(channel, text)
-    with urllib.request.urlopen(req, timeout=get_settings().webhook_timeout_seconds) as resp:  # noqa: S310
+    timeout = get_settings().webhook_timeout_seconds
+    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310  # nosec B310
         if resp.status >= 300:
             raise RuntimeError(f"HTTP {resp.status}")

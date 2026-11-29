@@ -1,0 +1,171 @@
+# ScriptRepo reverse proxy. Values in {$VAR} come from the container environment
+# (docker-compose.yml passes them from .env).
+#
+#   {$SR_DOMAIN}      web UI + API          (PUBLIC_BASE_URL)
+#   {$SR_RAW_DOMAIN}  raw scripts, no cookies (RAW_BASE_URL)
+#
+# Caddy listens on 8080/8443 inside the container (unprivileged); docker-compose publishes
+# them as 80/443. Because of that, Caddy's automatic HTTP->HTTPS redirect (which would
+# append :8443) is replaced by the explicit http:// block below.
+{
+	admin off
+	skip_install_trust
+	http_port 8080
+	https_port 8443
+	auto_https disable_redirects
+	email {$ACME_EMAIL}
+	servers {
+		# Nothing sits in front of Caddy by default, so the TCP peer is the client IP. If a
+		# CDN/load balancer does, add `trusted_proxies static <its CIDRs>` here.
+		# Slowloris / idle connection limits.
+		timeouts {
+			read_header 10s
+			read_body 30s
+			idle 2m
+		}
+	}
+	log default {
+		output stdout
+		format json
+		level WARN
+	}
+}
+
+# --- TLS mode: SR_TLS_MODE=acme (default) | internal | files ---------------------------
+(tls-acme) {
+	# Let's Encrypt / ZeroSSL; needs public DNS and ports 80+443 reachable.
+}
+(tls-internal) {
+	# Caddy's own CA (LAN / testing). Clients must trust /data/caddy/pki/authorities/local/root.crt.
+	tls internal
+}
+(tls-files) {
+	# Your own certificate (e.g. corporate CA), mounted read-only at /certs.
+	tls /certs/cert.pem /certs/key.pem
+}
+
+# --- access log ------------------------------------------------------------------------
+# JSON, one file shared with fail2ban/CrowdSec. Query strings may carry share tokens
+# (?t=...) or reset/invite tokens, and so may the Referer header: both are stripped.
+# Caddy already redacts Cookie/Authorization unless log_credentials is set.
+(access-log) {
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 50MiB
+			roll_keep 10
+			roll_keep_for 720h
+		}
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "\?.*$" "?[REDACTED]"
+				request>headers>Referer delete
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+				resp_headers>Set-Cookie delete
+			}
+		}
+	}
+}
+
+(common-headers) {
+	header {
+		# Add "; includeSubDomains" only if every subdomain of the parent is HTTPS-only.
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+		-Via
+	}
+}
+
+(security-txt) {
+	handle /.well-known/security.txt {
+		header Content-Type "text/plain; charset=utf-8"
+		respond <<TXT
+			Contact: {$SECURITY_CONTACT}
+			Expires: {$SECURITY_TXT_EXPIRES}
+			Preferred-Languages: vi, en
+			Canonical: https://{$SR_DOMAIN}/.well-known/security.txt
+			Policy: https://{$SR_DOMAIN}/SECURITY.md
+
+			TXT 200
+	}
+}
+
+http://{$SR_DOMAIN}, http://{$SR_RAW_DOMAIN} {
+	import access-log
+	header -Server
+	redir https://{host}{uri} 308
+}
+
+# --- web UI + API ----------------------------------------------------------------------
+{$SR_DOMAIN} {
+	import tls-{$SR_TLS_MODE:acme}
+	import access-log
+	import common-headers
+	import security-txt
+	encode zstd gzip
+
+	header /SECURITY.md Content-Type "text/plain; charset=utf-8"
+
+	@api path /api/* /healthz
+	handle @api {
+		# A script is at most 1 MiB; JSON escaping can roughly double that.
+		request_body {
+			max_size 4MB
+		}
+		reverse_proxy app:8000
+	}
+
+	handle {
+		request_body {
+			max_size 1KB
+		}
+		# SPA only; the API sets its own stricter headers (CSP default-src 'none').
+		header {
+			# 'unsafe-inline' for styles only: CodeMirror and React set inline style attributes.
+			# Scripts are self-hosted files only (theme-init.js is external for this reason).
+			# img-src data: is for the TOTP QR code.
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+			Referrer-Policy "same-origin"
+			X-Frame-Options "DENY"
+			Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+			Cross-Origin-Opener-Policy "same-origin"
+			Cross-Origin-Resource-Policy "same-origin"
+		}
+		root * /srv
+		# Hashed build assets never change: cache for a year. index.html must revalidate.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@html not path /assets/*
+		header @html Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+# --- raw scripts -----------------------------------------------------------------------
+# Separate origin: the session cookie (__Host-, no Domain) is never sent here, and the raw
+# app neither reads nor sets cookies. It sets its own CSP (default-src 'none'; sandbox),
+# nosniff, no-referrer and no-store headers.
+{$SR_RAW_DOMAIN} {
+	import tls-{$SR_TLS_MODE:acme}
+	import access-log
+	import common-headers
+	import security-txt
+
+	request_body {
+		max_size 1KB
+	}
+	@raw path /r/* /healthz
+	handle @raw {
+		reverse_proxy raw:8001 {
+			header_up -Cookie
+			header_down -Set-Cookie
+		}
+	}
+	handle {
+		header Content-Type "text/plain; charset=utf-8"
+		respond "Not found" 404
+	}
+}

@@ -1,0 +1,11 @@
+# gitleaks configuration: default rules + allowlist for the secret-scanner test fixtures,
+# which deliberately contain fake credentials (AWS example keys, bearer headers, ...).
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake secrets used to test app/security/secret_scan.py"
+paths = [
+  '''^backend/tests/test_script_content\.py$''',
+  '''^backend/tests/test_scripts\.py$''',
+]

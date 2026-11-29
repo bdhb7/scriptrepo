@@ -6,7 +6,18 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import Select, and_, delete, exists, func, literal, literal_column, or_, select
+from sqlalchemy import (
+    Select,
+    and_,
+    any_,
+    delete,
+    exists,
+    func,
+    literal,
+    literal_column,
+    or_,
+    select,
+)
 from sqlalchemy import update as sa_update
 from sqlalchemy.orm import Session
 
@@ -317,7 +328,7 @@ def search_query(
     if language:
         stmt = stmt.where(Script.language == language)
     if tag:
-        stmt = stmt.where(Script.tags.any(fold(tag)))
+        stmt = stmt.where(fold(tag) == any_(Script.tags))
     if owner_id:
         stmt = stmt.where(Script.owner_id == owner_id)
     if visibility == "public":
@@ -328,8 +339,9 @@ def search_query(
     if q and q.strip():
         folded = fold(q.strip())[:200]
         tsq = func.websearch_to_tsquery("simple", folded)
-        fuzzy = literal(folded).op("<%")(Script.search_name)  # pg_trgm word similarity
-        stmt = stmt.where(or_(Script.search_tsv.op("@@")(tsq), fuzzy))
+        # pg_trgm word similarity
+        fuzzy = literal(folded).op("<%", is_comparison=True)(Script.search_name)
+        stmt = stmt.where(or_(Script.search_tsv.op("@@", is_comparison=True)(tsq), fuzzy))
         rank = func.ts_rank(Script.search_tsv, tsq) + func.word_similarity(
             folded, Script.search_name
         )
