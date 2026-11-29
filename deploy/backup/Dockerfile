@@ -1,5 +1,5 @@
 # Backup/restore tool image: pg_dump/pg_restore matching the server (16) + age + gnupg.
-FROM postgres:16.16-alpine
+FROM postgres:19.0-alpine
 # apk upgrade: security fixes newer than the base image. gosu is only needed to drop root
 # privileges at start-up, which this image never does.
 RUN apk upgrade --no-cache \
