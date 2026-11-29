@@ -48,28 +48,118 @@ Báo lỗ hổng bảo mật: xem [SECURITY.md](SECURITY.md). Đối chiếu OWA
 
 ## Cài đặt production
 
-**Yêu cầu:** một máy Linux có Docker Engine 24+ và Docker Compose v2.24+ (không cần cài
-Python/Node trên máy chủ); hai tên miền trỏ về máy này (ví dụ `scripts.example.com` và
-`raw.scripts.example.com`); cổng 80 và 443 mở (khi dùng Let's Encrypt); một tài khoản SMTP.
+Hướng dẫn dưới đây dành cho máy chủ có **IP public và tên miền**, chứng chỉ Let's Encrypt
+tự động (`SR_TLS_MODE=acme`). Máy chỉ có IP private: xem bảng các chế độ ở mục
+[Tên miền và HTTPS](#tên-miền-và-https) (`internal` hoặc `files`); các bước khác giống hệt.
+
+### 1. Chuẩn bị máy chủ
+
+- Linux có Docker Engine 24+ và Docker Compose v2.24+ (không cần cài Python/Node).
+- Cổng **80 và 443 trống**, không có nginx/Apache/Harbor… chiếm:
+  `sudo ss -ltnp | grep -E ':(80|443)\b'` phải không in gì.
+- Mở firewall (security group của nhà cung cấp cloud **và** firewall trên máy): TCP 80
+  (Let's Encrypt xác thực qua cổng này, và chuyển http → https), TCP 443, UDP 443 (HTTP/3,
+  tùy chọn).
+- Lưu ý: cổng do Docker publish **đi vòng qua ufw** (`ufw deny` không chặn được). Muốn giới
+  hạn nguồn truy cập, dùng firewall của cloud hoặc chain `DOCKER-USER`.
+- Một tài khoản SMTP. Hầu hết nhà cung cấp cloud chặn cổng 25 đi ra: dùng 587 (starttls)
+  hoặc 465 (ssl).
+
+### 2. DNS
+
+Tạo bản ghi A (và AAAA nếu có IPv6) cho **hai** tên miền, cùng trỏ về IP public của máy:
+
+```
+scripts.example.com       A   203.0.113.10
+raw.scripts.example.com   A   203.0.113.10
+```
+
+Kiểm tra trước khi chạy (phải ra đúng IP):
+
+```bash
+dig +short scripts.example.com
+dig +short raw.scripts.example.com
+```
+
+Dùng Cloudflare: để **DNS only** (mây xám). Bật proxy (mây cam) thì Caddy không lấy được
+chứng chỉ theo cách này và không thấy IP thật của client. Nếu tên miền có bản ghi CAA, nó phải
+cho phép `letsencrypt.org`.
+
+### 3. Cài đặt
 
 ```bash
 git clone <repo> scriptrepo && cd scriptrepo
 cp .env.example .env && chmod 600 .env
 
-# Sinh secret (chạy 5 lần, dán vào SECRET_KEY, POSTGRES_PASSWORD, MIGRATOR_DB_PASSWORD,
-# APP_DB_PASSWORD, RAW_DB_PASSWORD)
-openssl rand -hex 32
+# 5 giá trị ngẫu nhiên cho SECRET_KEY, POSTGRES_PASSWORD, MIGRATOR_DB_PASSWORD,
+# APP_DB_PASSWORD, RAW_DB_PASSWORD
+for i in 1 2 3 4 5; do openssl rand -hex 32; done
 
-nano .env        # điền các dòng REQUIRED: tên miền, email, SMTP, security.txt
+nano .env
+```
 
+Các dòng cần điền (mọi dòng `REQUIRED` trong `.env.example`; các biến khác có mặc định an toàn):
+
+```ini
+SR_DOMAIN=scripts.example.com
+SR_RAW_DOMAIN=raw.scripts.example.com
+SR_TLS_MODE=acme
+ACME_EMAIL=admin@example.com              # nhận cảnh báo chứng chỉ sắp hết hạn
+SECURITY_CONTACT=mailto:security@example.com
+SECURITY_TXT_EXPIRES=2027-06-30T00:00:00Z
+
+SECRET_KEY=<giá trị 1>
+POSTGRES_PASSWORD=<giá trị 2>
+MIGRATOR_DB_PASSWORD=<giá trị 3>
+APP_DB_PASSWORD=<giá trị 4>
+RAW_DB_PASSWORD=<giá trị 5>
+
+SMTP_HOST=smtp.gmail.com                  # ví dụ khác: mục Cấu hình SMTP
+SMTP_PORT=587
+SMTP_SECURITY=starttls
+SMTP_USER=no-reply@example.com
+SMTP_PASSWORD=<app password>
+SMTP_FROM=ScriptRepo <no-reply@example.com>
+```
+
+Khởi động:
+
+```bash
 docker compose up -d --build
 docker compose ps                 # app, raw, db: healthy; migrate: Exited (0)
+docker compose logs -f caddy      # lỗi lấy chứng chỉ (nếu có) hiện ở đây, thường xong < 1 phút
 
 # Tạo admin đầu tiên (hỏi mật khẩu; lần đăng nhập đầu sẽ bắt bật TOTP hoặc passkey)
 docker compose exec app python -m app.cli create-admin --email admin@example.com
 ```
 
+### 4. Kiểm tra
+
+```bash
+curl -I http://scripts.example.com                         # 308 → https
+curl -I https://scripts.example.com                        # 200, có strict-transport-security
+curl https://scripts.example.com/.well-known/security.txt
+curl -i https://raw.scripts.example.com/r/khong-ton-tai    # 404
+```
+
 Mở `https://<SR_DOMAIN>`, đăng nhập, bật 2FA, rồi vào **Quản trị → Cài đặt** để gửi email thử.
+
+Caddy không lấy được chứng chỉ: thường do DNS chưa trỏ đúng, cổng 80 bị chặn từ Internet,
+hoặc bản ghi CAA. Sửa nguyên nhân rồi `docker compose restart caddy`; đừng khởi động lại liên
+tục vì Let's Encrypt giới hạn số lần thử.
+
+### 5. Ngay sau khi cài
+
+1. Cất `.env` (nhất là `SECRET_KEY`) vào password manager, ngoài máy chủ.
+2. SPF/DKIM/DMARC cho tên miền gửi mail: [Email không vào spam](#email-không-vào-spam-spf-dkim-dmarc).
+3. Tạo khóa backup và đặt lịch chạy: [Backup và restore](#backup-và-restore).
+4. Admin chỉ truy cập từ mạng cố định/VPN: đặt `ADMIN_ALLOWED_CIDRS`
+   ([Giới hạn admin theo mạng](#giới-hạn-admin-theo-mạng)).
+5. Bật [fail2ban](#fail2ban) hoặc [CrowdSec](#crowdsec).
+6. Đặt nhắc gia hạn `SECURITY_TXT_EXPIRES`, rồi đi hết
+   [Danh sách kiểm tra khi triển khai](#danh-sách-kiểm-tra-khi-triển-khai).
+
+Nâng cấp về sau: [Nâng cấp phiên bản](#nâng-cấp-phiên-bản).
 
 Những thứ cần cất giữ an toàn ngoài máy chủ: file `.env` (đặc biệt `SECRET_KEY`), khóa giải mã
 backup, và (nếu dùng `SR_TLS_MODE=internal`) volume `caddy-data` chứa CA nội bộ.
@@ -106,8 +196,13 @@ Ghi chú:
   `includeSubDomains` trong `deploy/caddy/Caddyfile` khi mọi subdomain của domain cha đều đã
   có HTTPS.
 - Bên trong container, Caddy nghe cổng 8080/8443 (không cần quyền root); Compose ánh xạ ra
-  80/443. Có thể đổi cổng ngoài bằng `SR_HTTP_PORT`/`SR_HTTPS_PORT`, nhưng Let's Encrypt
-  (HTTP-01) luôn gọi cổng 80, và URL trong one-liner sẽ không có số cổng.
+  80/443. **Hãy giữ 443:** `PUBLIC_BASE_URL`/`RAW_BASE_URL` được ghép là
+  `https://<tên miền>` không kèm cổng, nên nếu đổi `SR_HTTPS_PORT` thì kiểm tra Origin (CSRF)
+  từ chối đăng nhập và URL trong one-liner thiếu số cổng. Let's Encrypt (HTTP-01) cũng luôn
+  gọi cổng 80. Chỉ đổi các cổng này khi một reverse proxy khác đứng trước và chuyển tiếp
+  443 → cổng đó.
+- Luôn truy cập bằng tên miền, không bằng IP: chứng chỉ, kiểm tra Origin và passkey đều gắn
+  với tên miền.
 - **Đứng sau một reverse proxy/CDN khác:** thêm `trusted_proxies static <CIDR>` vào khối
   `servers` của Caddyfile để log và rate limit thấy IP thật.
 - Giới hạn kích thước request: 4 MB cho `/api` (script tối đa 1 MiB), 1 KB cho phần còn lại.
