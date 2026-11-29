@@ -2,7 +2,7 @@
 # Reverse proxy image: Caddy + the built SPA. Build context is the repository root.
 
 # --- build the SPA ---------------------------------------------------------------------
-FROM node:22.23.5-alpine AS spa
+FROM node:26.13.1-alpine AS spa
 ENV CI=true COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 WORKDIR /src
 RUN corepack enable
