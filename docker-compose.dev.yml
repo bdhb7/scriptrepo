@@ -52,7 +52,7 @@ services:
       retries: 30
 
   mailpit:
-    image: axllent/mailpit:v1.21.8
+    image: axllent/mailpit:v1.34.1
     ports:
       - "127.0.0.1:8025:8025"
 
